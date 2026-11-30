@@ -28,7 +28,7 @@ Step | Speaker | Screen | Button / input                         | SQL object fi
 2    | TBD     | §3.1   | Create with expired promo / low wallet | sp_Order_Create                          | SIGNAL [C13_Promo] or [C3_Wallet]
 3    | TBD     | §3.1   | Hard-delete draft Order 101            | sp_Order_Delete                          | Draft removed (PATH_POINT cascade)
 4    | TBD     | §3.1   | Delete completed Order 105             | sp_Order_Delete                          | DeleteBlocked (audit protection)
-5    | TBD     | §3.1   | Assign Driver 9 to Order 102           | trg_Order_*_DriverEligibility (C8)       | C8_EligibilityError (expired doc)
+5    | TBD     | §3.1   | Assign Driver 9 to Order 102           | trg_Order_*_DriverEligibility (C8)       | [C8_Eligibility] INSURANCE expired on 2026-11-03
 6    | TBD     | §3.1   | Assign Driver 6 to Order 102           | same trigger                             | Status=ACCEPTED; AcceptedAt set
 7    | TBD     | §3.1   | WITHDRAW_DRIVER on Order 103 (count 4) | sp_Order_UpdateLifecycle                 | WithdrawCount=5 → SYSTEM cancel + refund
 8    | TBD     | §3.1   | Insert ORDER_REQUEST LOADING qty 2     | trg_OrderReq_SyncFee → Balance sync      | RequestFee/TotalFee up; Balance down
@@ -37,7 +37,7 @@ Step | Speaker | Screen | Button / input                         | SQL object fi
 11   | TBD     | §3.2   | Cancel 11 / Cancel as 12 (Rate or Delete if asked) | UpdateLifecycle / Delete | 11 OK; 12 → [PermissionError]; footer mutation --> SearchDetailed
 12   | TBD     | §3.3   | Run KPI (SGN, HAVING mins)             | sp_Service_RevenueAndDriverKPI           | Aggregated rows by service
 13   | TBD     | §3.3   | Driver settlement DriverID=6           | fn_CalculateDriverNetSettlement          | Summary string with cursor totals
-14   | TBD     | §3.3   | Fleet compliance OwnerID=…             | fn_EvaluateFleetCompliance               | Alert tiers + readiness summary
+14   | TBD     | §3.3   | Fleet OwnerID=1 then 4, 2026-11-05             | fn_EvaluateFleetCompliance               | Score 100/OK then 75/BLOCKED
 15   | TBD     | any    | Footer "Last SQL"                      | (debug)                                  | Shows exact CALL / SELECT just run
 
 ----------------------------------------------------------------------

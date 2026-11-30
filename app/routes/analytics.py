@@ -1,5 +1,7 @@
 """§3.3 Analytics & function tester — KPI proc + both §2.4 functions."""
 
+from datetime import date
+
 from flask import Blueprint, flash, g, render_template, request
 
 import db
@@ -13,6 +15,8 @@ def analytics_screen():
     settlement = None
     fleet = None
     error = None
+    fleet_owner_id = "1"
+    fleet_reference_date = "2026-11-05"
 
     if request.method == "POST":
         panel = request.form.get("panel", "kpi")
@@ -43,13 +47,27 @@ def analytics_screen():
                 (driver_id, start, end),
             )
         elif panel == "fleet":
+            fleet_owner_id = request.form.get("owner_id", "")
+            fleet_reference_date = request.form.get("reference_date", "")
             owner_id = request.form.get("owner_id", type=int)
-            ref_date = request.form.get("reference_date")
-            g.last_sql = f"SELECT fn_EvaluateFleetCompliance({owner_id}, {ref_date!r})"
-            fleet, error = db.call_function(
-                "SELECT fn_EvaluateFleetCompliance(%s, %s) AS result",
-                (owner_id, ref_date),
-            )
+            try:
+                ref_date = date.fromisoformat(fleet_reference_date)
+            except ValueError:
+                ref_date = None
+
+            if owner_id is None or not 1 <= owner_id <= 2147483647:
+                error = "[Fleet_Input] Enter a positive OwnerID (up to 2147483647)."
+            elif ref_date is None or ref_date.year < 1000:
+                error = "[Fleet_Input] Enter a valid reference date (year 1000 or later)."
+            else:
+                g.last_sql = f"SELECT fn_EvaluateFleetCompliance({owner_id}, '{ref_date}')"
+                fleet, error = db.call_function(
+                    "SELECT fn_EvaluateFleetCompliance(%s, %s) AS result",
+                    (owner_id, ref_date),
+                )
+                if isinstance(fleet, str) and fleet.startswith("[Fleet_Input]"):
+                    error = fleet
+                    fleet = None
 
         if error:
             flash(error, "danger")
@@ -59,5 +77,7 @@ def analytics_screen():
         kpi_rows=kpi_rows,
         settlement=settlement,
         fleet=fleet,
+        fleet_owner_id=fleet_owner_id,
+        fleet_reference_date=fleet_reference_date,
         error=error,
     )

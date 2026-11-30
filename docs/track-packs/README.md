@@ -26,14 +26,17 @@ Each folder:
 4. `04_flask_notes.md`
 5. `05_oral_defense.md`
 
+Track C has been integrated into `sql/` and `tests/`. Its pack points to the
+canonical scripts and includes [standalone demo instructions](TRACK_C/04_flask_notes.md).
+
 ## Preferred paste / load order (FK-safe)
 
 After `01_schema.sql`:
 
 1. **TRACK_B** seed (SPECIAL_REQUEST, ACCOUNT, CUSTOMER) — skip or comment TRANSACTION/ORDER_REQUEST until orders exist, or load with `FOREIGN_KEY_CHECKS=0`
-2. **TRACK_D** seed (STAFF, PARTNER, roles)
-3. **TRACK_C** seed (OWNER, DRIVER, VEHICLE, docs, OPERATION)
-4. **TRACK_E** seed (CITY, SERVICE, SERVICE_REQUEST)
+2. **TRACK_D** staff seed (STAFF, STAFF_PERMISSION)
+3. **TRACK_E** seed (CITY, SERVICE, SERVICE_REQUEST)
+4. **TRACK_C** seed (OWNER, DRIVER, VEHICLE, docs, OPERATION), then **TRACK_D** partner and role seed
 5. **TRACK_A** seed (PROMOTION, ORDER, PATH_POINT, items, photos)
 6. **TRACK_B** remainder (TRANSACTION, ORDER_REQUEST)
 7. Paste each track’s `02_programmability.sql` into playground `03` (replace `[NotImplemented]` stubs)
