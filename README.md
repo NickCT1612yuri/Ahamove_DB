@@ -12,6 +12,9 @@ Private GitHub is the **single source of truth** for executable code (`/sql`, `/
 
 ## Quick start
 
+For a standalone Track C setup while the shared seeds are being integrated,
+follow the [Track C demo instructions](docs/track-packs/TRACK_C/04_flask_notes.md).
+
 ```bash
 # 1. Python
 python3 -m venv venv

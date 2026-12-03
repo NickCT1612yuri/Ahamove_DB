@@ -224,6 +224,8 @@ CREATE TABLE DRIVER (
     FOREIGN KEY (OwnerID) REFERENCES OWNER (OwnerID),
   CONSTRAINT chk_driver_work_status
     CHECK (WorkStatus IN ('ONLINE', 'OFFLINE', 'BUSY')),
+  CONSTRAINT chk_driver_verification
+    CHECK ((VerifiedBy IS NULL) = (VerifiedAt IS NULL)),
   CONSTRAINT chk_driver_credit
     CHECK (CreditLimit = 500000),
   CONSTRAINT chk_driver_avg_rating
@@ -261,6 +263,8 @@ CREATE TABLE VEHICLE_DOC (
   CONSTRAINT fk_vehicle_doc_vehicle
     FOREIGN KEY (PlateNumber) REFERENCES VEHICLE (PlateNumber)
     ON DELETE CASCADE,
+  CONSTRAINT chk_vehicle_doc_type
+    CHECK (DocType IN ('REGISTRATION', 'INSPECTION', 'INSURANCE', 'TRANSPORT_BADGE')),
   CONSTRAINT chk_vehicle_doc_dates
     CHECK (IssueDate < ExpiryDate),
   CONSTRAINT chk_vehicle_doc_alert
@@ -389,6 +393,9 @@ CREATE TABLE `ORDER` (
       OR CancelledByType IN ('CUSTOMER', 'STAFF', 'SYSTEM')
     ),
   KEY idx_order_status_created (Status, CreatedAt),
+  -- Backstop for concurrent assignments. Historical rows map to NULL.
+  UNIQUE KEY uk_order_one_active_per_driver
+    ((CASE WHEN Status IN ('ACCEPTED', 'IN_PROCESS') THEN DriverID END)),
   KEY idx_order_driver_status (DriverID, Status),
   KEY idx_order_city_status_created (CityID, Status, CreatedAt)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
