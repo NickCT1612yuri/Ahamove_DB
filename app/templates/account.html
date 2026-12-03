@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}{{ 'Driver #' ~ p.AccountID if p and not own else 'My account' }}{% endblock %}
+
+{% macro ledger_table(rows) -%}
+  <table class="table table-sm mb-0">
+    <thead><tr><th>Txn</th><th>Type</th><th>Order</th><th class="text-end">Amount</th><th>Time</th></tr></thead>
+    {% for t in rows %}
+      <tr>
+        <td>{{ t.TxnID }}</td>
+        <td>{{ t.TxnType }}</td>
+        <td>{% if t.OrderID %}<a href="{{ url_for('orders.order_detail', order_id=t.OrderID) }}">#{{ t.OrderID }}</a>{% if t.SeqNo %} @{{ t.SeqNo }}{% endif %}{% else %}—{% endif %}</td>
+        <td class="text-end {{ 'text-success' if t.Amount > 0 else 'text-danger' }}">{{ '+' if t.Amount > 0 }}{{ t.Amount|vnd }}</td>
+        <td class="small">{{ t.CreatedAt }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="text-secondary">No transactions yet.</td></tr>
+    {% endfor %}
+  </table>
+{%- endmacro %}
+
+{% macro field(label, value) -%}
+  <div class="col"><div class="text-secondary small">{{ label }}</div><div>{{ value }}</div></div>
+{%- endmacro %}
+
+{% block content %}
+
+{# ============================================================== CUSTOMER #}
+{% if c %}
+<h1 class="h4">My account</h1>
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card card-body mb-3">
+      <h2 class="h6 text-uppercase text-secondary">Profile</h2>
+      <div class="row row-cols-2 g-2 small">
+        {{ field('Name', c.Name) }}{{ field('Account', '#' ~ c.AccountID ~ ' · ' ~ c.AccountStatus) }}
+        {{ field('Phone', c.PhoneNumber) }}{{ field('E-mail', c.Email) }}
+        {% if c.PartnerName %}{{ field('Partner', c.PartnerName ~ ' · ' ~ c.RoleName) }}{% endif %}
+        {% if c.ParentName %}{{ field('Parent account', '#' ~ c.ParentID ~ ' ' ~ c.ParentName) }}{% endif %}
+      </div>
+    </div>
+    <div class="card card-body mb-3">
+      <h2 class="h6 text-uppercase text-secondary">Wallet</h2>
+      <div class="display-6">{{ c.Balance|vnd }}</div>
+      <div class="small text-secondary mb-3">
+        {% if c.CreditLimit %}Credit limit {{ c.CreditLimit|vnd }}{% endif %}
+      </div>
+      <form method="post" action="{{ url_for('account.topup') }}" class="d-flex gap-2">
+        <input class="form-control" type="number" name="amount" min="10000" max="10000000" step="1000"
+               placeholder="Amount (VND)" required aria-label="Top-up amount">
+        <button class="btn btn-success text-nowrap">Top up</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card card-body">
+      <h2 class="h6 text-uppercase text-secondary">Wallet history (latest 15)</h2>
+      {{ ledger_table(c.ledger) }}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# ============================================================== DRIVER #}
+{% if p %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  {% if not own %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('account.drivers') }}">← Drivers</a>{% endif %}
+  <h1 class="h4 mb-0">{{ 'My account' if own else p.Name }}</h1>
+  <span class="badge text-bg-{{ {'ONLINE': 'success', 'BUSY': 'warning', 'OFFLINE': 'secondary'}[p.WorkStatus] }}">{{ p.WorkStatus }}</span>
+  {% if own and not p.ActiveOrder %}
+    <form method="post" action="{{ url_for('account.set_status') }}" class="ms-auto">
+      <input type="hidden" name="status" value="{{ 'OFFLINE' if p.WorkStatus == 'ONLINE' else 'ONLINE' }}">
+      <button class="btn btn-sm btn-outline-{{ 'secondary' if p.WorkStatus == 'ONLINE' else 'success' }}">
+        Go {{ 'OFFLINE' if p.WorkStatus == 'ONLINE' else 'ONLINE' }}</button>
+    </form>
+  {% endif %}
+</div>
+
+<div class="alert alert-{{ 'success' if not p.blockers else 'warning' }}">
+  {% if not p.blockers %}
+    <strong>Ready to accept orders</strong>: {% for op in p.operations if op.OpStatus == 'ACTIVE' %}{{ op.SvcName }} up to {{ op.LoadCapacity }} kg{{ ', ' if not loop.last }}{% endfor %}.
+  {% else %}
+    <strong>Cannot accept new orders now:</strong> {{ p.blockers|join('; ') }}.
+  {% endif %}
+  {% if p.ActiveOrder %}<a href="{{ url_for('orders.order_detail', order_id=p.ActiveOrder) }}">Open order #{{ p.ActiveOrder }}</a>{% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card card-body mb-3">
+      <h2 class="h6 text-uppercase text-secondary">Profile</h2>
+      <div class="row row-cols-2 g-2 small">
+        {{ field('Account', '#' ~ p.AccountID ~ ' · ' ~ p.AccountStatus) }}{{ field('National ID', p.NationalID) }}
+        {{ field('Phone', p.PhoneNumber) }}{{ field('E-mail', p.Email) }}
+        {{ field('Verified', (p.VerifiedAt ~ ' by ' ~ p.VerifiedByName) if p.VerifiedAt else 'not yet') }}
+        {{ field('Rating', ('★ %.2f'|format(p.AvgRating)) ~ ' · ' ~ p.Completed ~ ' completed') }}
+        {{ field('Wallet', p.Balance|vnd) }}{{ field('Minimum balance', (-p.CreditLimit)|vnd) }}
+      </div>
+    </div>
+    <div class="card card-body mb-3">
+      <h2 class="h6 text-uppercase text-secondary">Settlement this year</h2>
+      {% if p.settlement.startswith('[') %}<div class="text-danger small">{{ p.settlement }}</div>
+      {% else %}<ul class="small mb-0">{% for part in p.settlement.split(' | ') %}<li>{{ part }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+    {% if p.fleet %}
+    <div class="card card-body mb-3">
+      <h2 class="h6 text-uppercase text-secondary">Own fleet</h2>
+      <ul class="small mb-0">{% for part in p.fleet.split(' | ') %}<li>{{ part }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card card-body mb-3">
+      <h2 class="h6 text-uppercase text-secondary">Services and vehicles (OPERATION)</h2>
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Service</th><th>Vehicle</th><th>Owner</th><th>Status</th></tr></thead>
+        {% for op in p.operations %}
+          <tr class="{{ 'text-secondary' if op.OpStatus != 'ACTIVE' }}">
+            <td>{{ op.SvcName }} <span class="small text-secondary">needs {{ op.RequiredVehicleType }}</span></td>
+            <td>{{ op.PlateNumber }}<div class="small text-secondary">{{ op.VehicleType }} · {{ op.LoadCapacity }} kg</div></td>
+            <td class="small">{{ op.OwnerName }} <span class="text-secondary">({{ op.OwnerType|lower }})</span></td>
+            <td class="small">{{ op.OpStatus }}</td>
+          </tr>
+        {% else %}<tr><td colspan="4" class="text-secondary">No operation registered.</td></tr>{% endfor %}
+      </table>
+    </div>
+    <div class="card card-body mb-3">
+      <h2 class="h6 text-uppercase text-secondary">Vehicle papers</h2>
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Vehicle</th><th>Paper</th><th>Expires</th><th>Level</th></tr></thead>
+        {% for d in p.docs %}
+          <tr>
+            <td>{{ d.PlateNumber }}</td>
+            <td>{{ d.DocType }} <span class="small text-secondary">{{ d.DocNumber }}</span></td>
+            <td>{{ d.ExpiryDate }} <span class="small text-secondary">
+              ({{ 'expired ' ~ (-d.DaysLeft) ~ ' days ago' if d.DaysLeft < 0 else d.DaysLeft ~ ' days left' }})</span></td>
+            <td><span class="badge text-bg-{{ level_colors[d.Level] }}">{{ d.Level }}</span></td>
+          </tr>
+        {% else %}<tr><td colspan="4" class="text-secondary">No papers on file.</td></tr>{% endfor %}
+      </table>
+    </div>
+    <div class="card card-body">
+      <h2 class="h6 text-uppercase text-secondary">Wallet history (latest 15)</h2>
+      {{ ledger_table(p.ledger) }}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# ============================================================== STAFF #}
+{% if s %}
+<h1 class="h4">My account</h1>
+<div class="card card-body" style="max-width: 40rem">
+  <div class="row row-cols-2 g-2 small">
+    {{ field('Name', s.Name) }}{{ field('Position', s.Position) }}
+    {{ field('Phone', s.PhoneNumber) }}{{ field('E-mail', s.Email) }}
+  </div>
+  <h2 class="h6 text-uppercase text-secondary mt-3">Permissions</h2>
+  <div class="d-flex flex-wrap gap-1">
+    {% for perm in (s.Permissions or '').split(', ') if perm %}<span class="badge text-bg-dark">{{ perm }}</span>
+    {% else %}<span class="text-secondary small">none</span>{% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

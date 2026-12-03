@@ -1,0 +1,83 @@
+{# Shared pieces of the order screens. #}
+
+{% macro status_badge(status) -%}
+  <span class="badge text-bg-{{ status_colors.get(status, 'secondary') }}">{{ status }}</span>
+{%- endmacro %}
+
+{# Buttons for the signed-in account's role and the order's status. MySQL still
+   checks every rule (ownership, permissions, C7, C8, ...) and explains refusals. #}
+{% macro order_actions(o, next_url) -%}
+  {% set url = url_for('orders.order_action', order_id=o.OrderID) %}
+  {% macro modal_button(target, label, style) -%}
+    <button type="button" class="btn btn-sm btn-{{ style }}" data-bs-toggle="modal" data-bs-target="#{{ target }}"
+            data-url="{{ url }}" data-order="{{ o.OrderID }}">{{ label }}</button>
+  {%- endmacro %}
+  {% macro post_button(action, label, style) -%}
+    <form method="post" action="{{ url }}" class="d-inline">
+      <input type="hidden" name="action" value="{{ action }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <button class="btn btn-sm btn-{{ style }}">{{ label }}</button>
+    </form>
+  {%- endmacro %}
+  {% set open = o.Status in ('IDLE', 'ASSIGNING') %}
+  {% set active = o.Status in ('ACCEPTED', 'IN_PROCESS') %}
+  {% set mine = o.DriverID == user.id %}
+  <div class="d-flex flex-wrap gap-1">
+  {% if user.type == 'CUSTOMER' %}
+    {% if open or active %}{{ modal_button('cancelModal', 'Cancel', 'outline-danger') }}{% endif %}
+    {% if open and o.WithdrawCount == 0 %}{{ modal_button('deleteModal', 'Delete', 'outline-secondary') }}{% endif %}
+    {% if o.Status == 'COMPLETED' and o.RatingStars is none %}{{ modal_button('rateModal', 'Rate', 'outline-success') }}{% endif %}
+  {% elif user.type == 'DRIVER' %}
+    {% if open %}{{ post_button('ASSIGN_DRIVER', 'Accept', 'outline-primary') }}{% endif %}
+    {% if o.Status == 'ACCEPTED' and mine %}
+      {{ post_button('START_TRIP', 'Start trip', 'outline-primary') }}
+      {{ post_button('WITHDRAW_DRIVER', 'Withdraw', 'outline-warning') }}
+    {% endif %}
+    {% if o.Status == 'IN_PROCESS' and mine %}{{ post_button('COMPLETE_ORDER', 'Complete', 'outline-success') }}{% endif %}
+  {% else %}
+    {% if open or active %}{{ modal_button('cancelModal', 'Cancel', 'outline-danger') }}{% endif %}
+    {% if open and o.WithdrawCount == 0 %}{{ modal_button('deleteModal', 'Delete', 'outline-secondary') }}{% endif %}
+  {% endif %}
+  </div>
+{%- endmacro %}
+
+{# One copy of each dialog per page; app.js points its form at the clicked order. #}
+{% macro action_modals(next_url) -%}
+  {% macro dialog(id, title, action, submit_label, submit_style) -%}
+    <div class="modal fade" id="{{ id }}" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog">
+        <form method="post" class="modal-content">
+          <input type="hidden" name="action" value="{{ action }}">
+          <input type="hidden" name="next" value="{{ next_url }}">
+          <div class="modal-header">
+            <h5 class="modal-title">{{ title }} order #<span class="js-order-id"></span></h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">{{ caller() }}</div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Back</button>
+            <button type="submit" class="btn btn-{{ submit_style }}">{{ submit_label }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  {%- endmacro %}
+
+  {% call dialog('cancelModal', 'Cancel', 'CANCEL_ORDER', 'Cancel order', 'danger') %}
+    <label class="form-label" for="cancel-reason">Reason{{ '' if user.type == 'STAFF' else ' (optional)' }}</label>
+    <input class="form-control" id="cancel-reason" name="reason" maxlength="255">
+  {% endcall %}
+
+  {% call dialog('rateModal', 'Rate', 'RATE_ORDER', 'Submit rating', 'success') %}
+    <label class="form-label" for="rate-stars">Stars</label>
+    <select class="form-select mb-2" id="rate-stars" name="stars" required>
+      {% for n in range(5, 0, -1) %}<option value="{{ n }}">{{ '★' * n }} ({{ n }})</option>{% endfor %}
+    </select>
+    <label class="form-label" for="rate-comment">Comment</label>
+    <input class="form-control" id="rate-comment" name="comment" maxlength="500" placeholder="optional">
+  {% endcall %}
+
+  {% call dialog('deleteModal', 'Delete', 'DELETE', 'Delete permanently', 'secondary') %}
+    <p class="mb-0">Delete this order permanently?</p>
+  {% endcall %}
+{%- endmacro %}

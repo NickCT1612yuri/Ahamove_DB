@@ -1,6 +1,8 @@
 -- =============================================================================
 -- 01_schema.sql — Full DDL (PK / FK / CHECK / indexes) — Phase 1 schema freeze
--- Source: A1 report §6 mapping (AccountID surrogates) + A2 planning tweaks
+-- Source: A1 report §7 mapping (23 relations) + semantic constraints C1–C13.
+-- Every rule that only needs the current row is a CHECK here (A2 §1 note);
+-- cross-row / cross-table rules live in 03_programmability.sql (procs + triggers).
 -- Assumes database ahamove_a2 already exists; reset_demo creates it.
 -- =============================================================================
 
@@ -68,7 +70,7 @@ CREATE TABLE PROMOTION (
   CONSTRAINT chk_promo_percentage_cap
     CHECK (DiscountType = 'FIXED' OR DiscountValue <= 100),
   CONSTRAINT chk_promo_values
-    CHECK (DiscountValue >= 0 AND MaxDiscount >= 0),
+    CHECK (DiscountValue > 0 AND MaxDiscount >= 0),
   CONSTRAINT chk_promo_window
     CHECK (ValidFrom < ValidTo),
   CONSTRAINT chk_promo_funded_by
@@ -96,7 +98,11 @@ CREATE TABLE ACCOUNT (
   CONSTRAINT chk_account_status
     CHECK (AccountStatus IN ('ACTIVE', 'INACTIVE', 'SUSPENDED')),
   CONSTRAINT chk_account_type
-    CHECK (AccountType IN ('CUSTOMER', 'DRIVER', 'STAFF'))
+    CHECK (AccountType IN ('CUSTOMER', 'DRIVER', 'STAFF')),
+  CONSTRAINT chk_account_phone
+    CHECK (PhoneNumber REGEXP '^0[0-9]{9}$'),
+  CONSTRAINT chk_account_email
+    CHECK (Email REGEXP '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- =============================================================================
@@ -141,7 +147,15 @@ CREATE TABLE CUSTOMER (
   CONSTRAINT fk_customer_parent
     FOREIGN KEY (ParentID) REFERENCES CUSTOMER (AccountID),
   CONSTRAINT chk_customer_credit
-    CHECK (CreditLimit >= 0)
+    CHECK (CreditLimit >= 0),
+  -- C11: the wallet never falls below -CreditLimit
+  CONSTRAINT chk_customer_balance
+    CHECK (Balance >= -CreditLimit),
+  -- C10: a role or a parent only exists inside a partner; no self-parenting
+  CONSTRAINT chk_customer_partner_links
+    CHECK ((RoleName IS NULL AND ParentID IS NULL) OR PartnerID IS NOT NULL),
+  CONSTRAINT chk_customer_not_own_parent
+    CHECK (ParentID IS NULL OR ParentID <> AccountID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE PARTNER (
@@ -228,6 +242,8 @@ CREATE TABLE DRIVER (
     CHECK ((VerifiedBy IS NULL) = (VerifiedAt IS NULL)),
   CONSTRAINT chk_driver_credit
     CHECK (CreditLimit = 500000),
+  CONSTRAINT chk_driver_balance
+    CHECK (Balance >= -CreditLimit),
   CONSTRAINT chk_driver_avg_rating
     CHECK (AvgRating >= 0 AND AvgRating <= 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -333,7 +349,7 @@ CREATE TABLE OPERATION (
 -- =============================================================================
 
 CREATE TABLE `ORDER` (
-  OrderID         INT            NOT NULL,
+  OrderID         INT            NOT NULL AUTO_INCREMENT,
   Status          VARCHAR(20)    NOT NULL,
   CreatedAt       DATETIME       NOT NULL,
   PaymentMethod   VARCHAR(30)    NOT NULL,
@@ -392,6 +408,46 @@ CREATE TABLE `ORDER` (
       CancelledByType IS NULL
       OR CancelledByType IN ('CUSTOMER', 'STAFF', 'SYSTEM')
     ),
+  -- C4: TotalFee is derived and never negative (Discount is capped by the fee)
+  CONSTRAINT chk_order_total_fee
+    CHECK (TotalFee = DistanceFee + StopFee + RequestFee - Discount),
+  CONSTRAINT chk_order_promo_discount
+    CHECK (PromoCode IS NOT NULL OR Discount = 0),
+  -- C6: scheduled orders start IDLE, booked at least 15 minutes ahead
+  CONSTRAINT chk_order_schedule
+    CHECK (ScheduledAt IS NULL OR ScheduledAt >= CreatedAt + INTERVAL 15 MINUTE),
+  CONSTRAINT chk_order_idle_scheduled
+    CHECK (Status <> 'IDLE' OR ScheduledAt IS NOT NULL),
+  -- C6: a driver + AcceptedAt exist exactly while ACCEPTED / IN_PROCESS / COMPLETED
+  CONSTRAINT chk_order_driver_status
+    CHECK ((Status IN ('ACCEPTED', 'IN_PROCESS', 'COMPLETED'))
+           = (DriverID IS NOT NULL AND AcceptedAt IS NOT NULL)
+       AND (DriverID IS NULL) = (AcceptedAt IS NULL)),
+  CONSTRAINT chk_order_started
+    CHECK ((StartedAt IS NOT NULL) = (Status IN ('IN_PROCESS', 'COMPLETED'))),
+  CONSTRAINT chk_order_completed
+    CHECK ((CompletedAt IS NOT NULL) = (Status = 'COMPLETED')),
+  -- C9: CreatedAt <= AcceptedAt <= StartedAt <= CompletedAt, CreatedAt <= CancelledAt
+  CONSTRAINT chk_order_time_order
+    CHECK (CreatedAt <= IFNULL(AcceptedAt, CreatedAt)
+       AND IFNULL(AcceptedAt, CreatedAt) <= IFNULL(StartedAt, '9999-12-31')
+       AND IFNULL(StartedAt, CreatedAt) <= IFNULL(CompletedAt, '9999-12-31')
+       AND CreatedAt <= IFNULL(CancelledAt, CreatedAt)),
+  -- C9: only completed orders carry a rating
+  CONSTRAINT chk_order_rating_completed
+    CHECK (RatingStars IS NULL OR Status = 'COMPLETED'),
+  CONSTRAINT chk_order_rating_comment
+    CHECK (RatingComment IS NULL OR RatingStars IS NOT NULL),
+  -- C7: cancellation fields exist exactly when CANCELLED; SYSTEM has no canceller
+  CONSTRAINT chk_order_cancelled
+    CHECK ((Status = 'CANCELLED') = (CancelledAt IS NOT NULL AND CancelledByType IS NOT NULL)
+       AND (CancelledAt IS NULL) = (CancelledByType IS NULL)),
+  CONSTRAINT chk_order_canceller
+    CHECK ((CancelledBy IS NULL) = (CancelledByType IS NULL OR CancelledByType = 'SYSTEM')),
+  CONSTRAINT chk_order_cancel_reason
+    CHECK ((Status = 'CANCELLED'
+            AND (CancelledByType = 'CUSTOMER' OR TRIM(IFNULL(CancelReason, '')) <> ''))
+        OR (Status <> 'CANCELLED' AND CancelReason IS NULL)),
   KEY idx_order_status_created (Status, CreatedAt),
   -- Backstop for concurrent assignments. Historical rows map to NULL.
   UNIQUE KEY uk_order_one_active_per_driver
@@ -421,7 +477,14 @@ CREATE TABLE PATH_POINT (
   CONSTRAINT chk_path_cod
     CHECK (COD >= 0 AND (SeqNo > 0 OR COD = 0)),
   CONSTRAINT chk_path_status
-    CHECK (PointStatus IN ('PENDING', 'SUCCESS', 'FAILED'))
+    CHECK (PointStatus IN ('PENDING', 'SUCCESS', 'FAILED')),
+  -- C1: only drop-offs (SeqNo > 0) have a tracking number; C6: pick-up never FAILED
+  CONSTRAINT chk_path_tracking
+    CHECK ((SeqNo = 0) = (TrackingNumber IS NULL)),
+  CONSTRAINT chk_path_pickup_status
+    CHECK (SeqNo > 0 OR PointStatus <> 'FAILED'),
+  CONSTRAINT chk_path_mobile
+    CHECK (ContactMobile REGEXP '^0[0-9]{9}$')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE PROOF_PHOTO (
@@ -473,7 +536,7 @@ CREATE TABLE ORDER_ITEM (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE TRANSACTION (
-  TxnID     INT          NOT NULL,
+  TxnID     INT          NOT NULL AUTO_INCREMENT,
   TxnType   VARCHAR(30)  NOT NULL,
   Amount    BIGINT       NOT NULL,
   CreatedAt DATETIME     NOT NULL,
@@ -493,6 +556,15 @@ CREATE TABLE TRANSACTION (
     CHECK (TxnType IN (
       'TOPUP', 'PAYMENT', 'REFUND', 'COMMISSION', 'EARNING', 'COD'
     )),
+  -- C11: sign follows the type
+  CONSTRAINT chk_txn_sign
+    CHECK ((TxnType IN ('TOPUP', 'REFUND', 'EARNING') AND Amount > 0)
+        OR (TxnType IN ('PAYMENT', 'COMMISSION', 'COD') AND Amount < 0)),
+  -- C11: a top-up concerns no order, every other type does; only COD names a point
+  CONSTRAINT chk_txn_order_link
+    CHECK ((TxnType = 'TOPUP') = (OrderID IS NULL)),
+  CONSTRAINT chk_txn_cod_point
+    CHECK ((TxnType = 'COD') = (SeqNo IS NOT NULL) AND (SeqNo IS NULL OR SeqNo > 0)),
   KEY idx_txn_account_created (AccountID, CreatedAt)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}New order{% endblock %}
+{% block content %}
+<h1 class="h4 mb-3">New order</h1>
+
+<form method="post" class="needs-validation" novalidate>
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="card card-body h-100">
+        <h2 class="h6 text-uppercase text-secondary">Booking</h2>
+        <div class="row g-2">
+          <div class="col-12 small">
+            Customer <strong>{{ user.name }}</strong> (#{{ user.id }}, {{ user.phone }}) · wallet
+            <strong>{{ wallet.Balance|vnd }}</strong>{% if wallet.CreditLimit %} + credit {{ wallet.CreditLimit|vnd }}{% endif %}
+          </div>
+          <div class="col-md-7">
+            <label class="form-label" for="service">Service</label>
+            <select class="form-select" id="service" name="service" required>
+              {% for s in services %}
+                {% set key = s.CityID ~ '/' ~ s.GroupCode %}
+                <option value="{{ key }}" {{ 'selected' if form.get('service') == key }}>
+                  {{ s.SvcName }} · {{ s.BaseFee|vnd }} + {{ s.PerKmFee|vnd }}/km · max {{ s.MaxStops }} stops
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label" for="payment">Payment</label>
+            <select class="form-select" id="payment" name="payment_method" required>
+              {% for p in payments %}<option {{ 'selected' if form.get('payment_method') == p }}>{{ p }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-6">
+            <label class="form-label" for="weight">Weight (kg)</label>
+            <input class="form-control" id="weight" name="weight" type="number" step="0.1" min="0.1"
+                   value="{{ form.get('weight', '2') }}" required>
+            <div class="invalid-feedback">Greater than 0.</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="promo">Promotion</label>
+            <select class="form-select" id="promo" name="promo_code">
+              <option value="">No promotion</option>
+              {% for p in promotions %}
+                <option value="{{ p.PromoCode }}" {{ 'selected' if form.get('promo_code') == p.PromoCode }}>
+                  {{ p.PromoCode }} · {{ p.DiscountValue|int ~ '%' if p.DiscountType == 'PERCENTAGE' else p.DiscountValue|vnd }}
+                  (max {{ p.MaxDiscount|vnd }}){{ '' if p.Active else ' · expired' }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="scheduled">Schedule pick-up <span class="text-secondary">(optional)</span></label>
+            <input class="form-control" id="scheduled" name="scheduled_at" type="datetime-local"
+                   value="{{ form.get('scheduled_at', '') }}">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card card-body h-100">
+        <h2 class="h6 text-uppercase text-secondary">Pick-up</h2>
+        <div class="row g-2">
+          <div class="col-12">
+            <label class="form-label" for="pickup-address">Address</label>
+            <input class="form-control" id="pickup-address" name="pickup_address" maxlength="255" required
+                   value="{{ form.get('pickup_address', '') }}">
+            <div class="invalid-feedback">Required.</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="pickup-name">Contact name</label>
+            <input class="form-control" id="pickup-name" name="pickup_name" maxlength="100" required
+                   value="{{ form.get('pickup_name', '') }}">
+            <div class="invalid-feedback">Required.</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="pickup-mobile">Mobile</label>
+            <input class="form-control" id="pickup-mobile" name="pickup_mobile" required pattern="0[0-9]{9}"
+                   inputmode="tel" maxlength="10" placeholder="0901234567" value="{{ form.get('pickup_mobile', '') }}">
+            <div class="invalid-feedback">10 digits starting with 0.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12">
+      <div class="card card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="h6 text-uppercase text-secondary mb-0">Drop-offs</h2>
+          <button type="button" class="btn btn-sm btn-outline-primary" id="add-drop">+ Add drop-off</button>
+        </div>
+        <div id="drops">
+          {% for d in dropoffs %}
+          <div class="row g-2 align-items-end drop-row mb-2">
+            <div class="col-auto"><span class="badge text-bg-light border drop-no">{{ loop.index }}</span></div>
+            <div class="col-md-4">
+              <input class="form-control" name="drop_address" placeholder="Address" maxlength="255" required value="{{ d.address }}">
+            </div>
+            <div class="col-md-3">
+              <input class="form-control" name="drop_name" placeholder="Recipient name" maxlength="100" required value="{{ d.name }}">
+            </div>
+            <div class="col-md-2">
+              <input class="form-control" name="drop_mobile" placeholder="Mobile" required pattern="0[0-9]{9}"
+                     inputmode="tel" maxlength="10" value="{{ d.mobile }}">
+            </div>
+            <div class="col-md-2">
+              <input class="form-control" name="drop_cod" type="number" min="0" step="1000" placeholder="COD (VND)"
+                     value="{{ d.cod if d.cod is not none else '' }}">
+            </div>
+            <div class="col-auto">
+              <button type="button" class="btn btn-outline-danger remove-drop" title="Remove">×</button>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-3 d-flex gap-2">
+    <button class="btn btn-primary">Create order</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('orders.list_orders') }}">Back to list</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Add / remove drop-off rows; the first row is the template.
+  const drops = document.getElementById('drops');
+  const renumber = () => drops.querySelectorAll('.drop-no').forEach((el, i) => el.textContent = i + 1);
+  document.getElementById('add-drop').addEventListener('click', () => {
+    const row = drops.querySelector('.drop-row').cloneNode(true);
+    row.querySelectorAll('input').forEach(input => { input.value = ''; input.classList.remove('is-invalid'); });
+    drops.appendChild(row);
+    renumber();
+  });
+  drops.addEventListener('click', event => {
+    if (event.target.classList.contains('remove-drop') && drops.children.length > 1) {
+      event.target.closest('.drop-row').remove();
+      renumber();
+    }
+  });
+</script>
+{% endblock %}

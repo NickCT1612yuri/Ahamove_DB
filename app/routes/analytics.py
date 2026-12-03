@@ -1,83 +1,78 @@
-"""§3.3 Analytics & function tester — KPI proc + both §2.4 functions."""
+"""§3.3 Analytics (staff only): sp_Service_RevenueAndDriverKPI (§2.3.2) and both §2.4 functions.
+
+Each panel is a GET form; panels not submitted show their default inputs, so the
+page always demonstrates all three objects.
+"""
+
+from __future__ import annotations
 
 from datetime import date
 
-from flask import Blueprint, flash, g, render_template, request
+from flask import Blueprint, abort, g, render_template, request
 
 import db
 
 bp = Blueprint("analytics", __name__)
 
+DEFAULTS = {
+    "city": "", "start": "2026-10-01", "end": date.today().isoformat(),
+    "min_orders": "1", "min_revenue": "0",
+    "driver": "6", "s_start": "2026-10-01", "s_end": date.today().isoformat(),
+    "owner": "1", "ref_date": date.today().isoformat(),
+}
 
-@bp.route("/analytics", methods=["GET", "POST"])
-def analytics_screen():
-    kpi_rows = []
-    settlement = None
-    fleet = None
-    error = None
-    fleet_owner_id = "1"
-    fleet_reference_date = "2026-11-05"
 
-    if request.method == "POST":
-        panel = request.form.get("panel", "kpi")
+def _int(value: str) -> int | None:
+    try:
+        return int(value)
+    except ValueError:
+        return None
 
-        if panel == "kpi":
-            city = request.form.get("city_id") or None
-            start = request.form.get("start_date")
-            end = request.form.get("end_date")
-            min_orders = request.form.get("min_completed_orders", type=int) or 0
-            min_revenue = request.form.get("min_gross_revenue", type=int) or 0
-            g.last_sql = (
-                f"CALL sp_Service_RevenueAndDriverKPI({city!r}, {start!r}, {end!r}, "
-                f"{min_orders}, {min_revenue})"
-            )
-            kpi_rows, error = db.call_proc(
-                "sp_Service_RevenueAndDriverKPI",
-                [city, start, end, min_orders, min_revenue],
-            )
-        elif panel == "settlement":
-            driver_id = request.form.get("driver_id", type=int)
-            start = request.form.get("start_datetime")
-            end = request.form.get("end_datetime")
-            g.last_sql = (
-                f"SELECT fn_CalculateDriverNetSettlement({driver_id}, {start!r}, {end!r})"
-            )
-            settlement, error = db.call_function(
-                "SELECT fn_CalculateDriverNetSettlement(%s, %s, %s) AS result",
-                (driver_id, start, end),
-            )
-        elif panel == "fleet":
-            fleet_owner_id = request.form.get("owner_id", "")
-            fleet_reference_date = request.form.get("reference_date", "")
-            owner_id = request.form.get("owner_id", type=int)
-            try:
-                ref_date = date.fromisoformat(fleet_reference_date)
-            except ValueError:
-                ref_date = None
 
-            if owner_id is None or not 1 <= owner_id <= 2147483647:
-                error = "[Fleet_Input] Enter a positive OwnerID (up to 2147483647)."
-            elif ref_date is None or ref_date.year < 1000:
-                error = "[Fleet_Input] Enter a valid reference date (year 1000 or later)."
-            else:
-                g.last_sql = f"SELECT fn_EvaluateFleetCompliance({owner_id}, '{ref_date}')"
-                fleet, error = db.call_function(
-                    "SELECT fn_EvaluateFleetCompliance(%s, %s) AS result",
-                    (owner_id, ref_date),
-                )
-                if isinstance(fleet, str) and fleet.startswith("[Fleet_Input]"):
-                    error = fleet
-                    fleet = None
+def _run(work):
+    """(result, error): business errors come back as SIGNAL text or as a '[...' string."""
+    try:
+        result = work()
+    except db.DBError as err:
+        return None, str(err)
+    if isinstance(result, str) and result.startswith("["):
+        return None, result
+    return result, None
 
-        if error:
-            flash(error, "danger")
+
+@bp.get("/analytics")
+def analytics():
+    if g.user["type"] != "STAFF":
+        abort(403)   # management reports; a driver sees their own settlement on My account
+    f = {key: request.args.get(key, default).strip() for key, default in DEFAULTS.items()}
+
+    kpi, kpi_error = _run(lambda: db.call_proc(
+        "sp_Service_RevenueAndDriverKPI",
+        f["city"] or None, f["start"] or None, f["end"] or None,
+        _int(f["min_orders"] or "0"), _int(f["min_revenue"] or "0"),
+    ))
+    settlement, settlement_error = _run(lambda: db.call_function(
+        "fn_CalculateDriverNetSettlement", _int(f["driver"]), f["s_start"] or None, f["s_end"] or None,
+    ))
+    fleet, fleet_error = _run(lambda: db.call_function(
+        "fn_EvaluateFleetCompliance", _int(f["owner"]), f["ref_date"] or None,
+    ))
 
     return render_template(
         "analytics.html",
-        kpi_rows=kpi_rows,
-        settlement=settlement,
-        fleet=fleet,
-        fleet_owner_id=fleet_owner_id,
-        fleet_reference_date=fleet_reference_date,
-        error=error,
+        f=f,
+        kpi=kpi or [], kpi_error=kpi_error,
+        settlement=settlement.split(" | ") if settlement else [], settlement_error=settlement_error,
+        fleet=fleet.split(" | ") if fleet else [], fleet_error=fleet_error,
+        cities=db.query("SELECT CityID, CityName FROM CITY ORDER BY CityName"),
+        drivers=db.query(
+            "SELECT d.AccountID, a.Name FROM DRIVER d JOIN ACCOUNT a ON a.AccountID = d.AccountID"
+            " ORDER BY d.AccountID"
+        ),
+        owners=db.query(
+            "SELECT o.OwnerID, COALESCE(a.Name, p.LegalName) AS Name"
+            " FROM OWNER o"
+            " LEFT JOIN DRIVER d ON d.OwnerID = o.OwnerID LEFT JOIN ACCOUNT a ON a.AccountID = d.AccountID"
+            " LEFT JOIN PARTNER p ON p.OwnerID = o.OwnerID ORDER BY o.OwnerID"
+        ),
     )

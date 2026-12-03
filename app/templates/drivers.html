@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Drivers{% endblock %}
+{% block content %}
+<h1 class="h4 mb-3">Drivers</h1>
+
+<div class="table-responsive card">
+  <table class="table table-hover align-middle mb-0">
+    <thead class="table-light">
+      <tr><th>#</th><th>Driver</th><th>Status</th><th>Verified</th><th class="text-end">Rating</th>
+          <th class="text-end">Wallet</th><th>Active services</th><th>Papers</th><th>Active order</th></tr>
+    </thead>
+    <tbody>
+    {% for d in rows %}
+      <tr>
+        <td><a class="fw-semibold" href="{{ url_for('account.driver_detail', driver_id=d.AccountID) }}">{{ d.AccountID }}</a></td>
+        <td><a class="text-reset" href="{{ url_for('account.driver_detail', driver_id=d.AccountID) }}">{{ d.Name }}</a>
+          <div class="small text-secondary">{{ d.PhoneNumber }}</div></td>
+        <td><span class="badge text-bg-{{ {'ONLINE': 'success', 'BUSY': 'warning', 'OFFLINE': 'secondary'}[d.WorkStatus] }}">{{ d.WorkStatus }}</span></td>
+        <td>{{ '✓' if d.Verified else '✗ not yet' }}</td>
+        <td class="text-end">★ {{ '%.2f'|format(d.AvgRating) }}</td>
+        <td class="text-end">{{ d.Balance|vnd }}</td>
+        <td class="small">{{ d.Operations or '—' }}</td>
+        <td>{% if d.Level %}<span class="badge text-bg-{{ level_colors[d.Level] }}">{{ d.Level }}</span>
+            <span class="small text-secondary">{{ d.DaysLeft }} d</span>{% else %}—{% endif %}</td>
+        <td>{% if d.ActiveOrder %}<a href="{{ url_for('orders.order_detail', order_id=d.ActiveOrder) }}">#{{ d.ActiveOrder }}</a>{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

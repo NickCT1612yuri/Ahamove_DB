@@ -1,2 +1,0 @@
--- Run tests/test_c8_trigger.sql and tests/test_fn_fleet_compliance.sql.
--- See 04_flask_notes.md for the clean database setup.

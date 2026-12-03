@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Orders{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-2">
+  <div>
+    <h1 class="h4 mb-0">{{ 'My orders' if user.type == 'CUSTOMER' else 'All orders' }}</h1>
+    {% if wallet %}<div class="text-secondary small">Wallet <strong>{{ wallet.Balance|vnd }}</strong>{% if wallet.CreditLimit %} · credit {{ wallet.CreditLimit|vnd }}{% endif %}</div>{% endif %}
+  </div>
+  {% if user.type == 'CUSTOMER' %}<a class="btn btn-primary" href="{{ url_for('orders.new_order') }}">+ New order</a>{% endif %}
+</div>
+
+<form method="get" class="card card-body mb-3 row-gap-2">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="f-city">City</label>
+      <select class="form-select" id="f-city" name="city">
+        <option value="">Any</option>
+        {% for c in cities %}<option value="{{ c.CityID }}" {{ 'selected' if f.city == c.CityID }}>{{ c.CityName }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="f-status">Status</label>
+      <select class="form-select" id="f-status" name="status">
+        <option value="">Any</option>
+        {% for s in statuses %}<option {{ 'selected' if f.status == s }}>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="f-payment">Payment</label>
+      <select class="form-select" id="f-payment" name="payment">
+        <option value="">Any</option>
+        {% for p in payments %}<option {{ 'selected' if f.payment == p }}>{{ p }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="f-phone">Customer phone</label>
+      {% if user.type == 'CUSTOMER' %}
+      <input class="form-control" id="f-phone" value="{{ f.phone }}" disabled>
+      {% else %}
+      <input class="form-control" id="f-phone" name="phone" value="{{ f.phone }}" placeholder="e.g. 0901"
+             inputmode="numeric" pattern="[0-9]{1,10}" maxlength="10" title="Digits only, up to 10">
+      {% endif %}
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="f-from">Created from</label>
+      <input class="form-control" type="date" id="f-from" name="from_date" value="{{ f.from_date }}">
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="f-to">Created to</label>
+      <input class="form-control" type="date" id="f-to" name="to_date" value="{{ f.to_date }}">
+    </div>
+  </div>
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-3">
+      <label class="form-label" for="f-sort">Sort by</label>
+      <select class="form-select" id="f-sort" name="sort">
+        {% for key, label in sorts.items() %}<option value="{{ key }}" {{ 'selected' if f.sort == key }}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-3 d-flex gap-2">
+      <button class="btn btn-dark flex-grow-1">Search</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('orders.list_orders') }}">Reset</a>
+    </div>
+  </div>
+</form>
+
+<div class="table-responsive card">
+  <table class="table table-hover align-middle mb-0">
+    <thead class="table-light">
+      <tr>
+        <th>#</th><th>Status</th><th>Customer</th><th>Service</th><th>Payment</th>
+        <th class="text-end">Distance</th><th class="text-end">Total fee</th><th>Created</th><th>Driver</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for o in rows %}
+      <tr class="{{ 'table-primary' if user.type == 'DRIVER' and o.DriverID == user.id }}">
+        <td><a class="fw-semibold" href="{{ url_for('orders.order_detail', order_id=o.OrderID) }}">{{ o.OrderID }}</a></td>
+        <td>{{ m.status_badge(o.Status) }}
+          {% if o.WithdrawCount %}<div class="small text-secondary">{{ o.WithdrawCount }}/5 withdrawals</div>{% endif %}
+          {% if o.Status == 'IDLE' %}<div class="small text-secondary">for {{ o.ScheduledAt.strftime('%d/%m %H:%M') }}</div>{% endif %}
+        </td>
+        <td>{{ o.CustomerName }}<div class="small text-secondary">{{ o.CustomerPhone }}</div></td>
+        <td>{{ o.SvcName }}</td>
+        <td class="small">{{ o.PaymentMethod }}</td>
+        <td class="text-end">{{ o.Distance }} km</td>
+        <td class="text-end">{{ o.TotalFee|vnd }}</td>
+        <td class="small">{{ o.CreatedAt.strftime('%d/%m/%Y %H:%M') }}</td>
+        <td class="small">{{ o.DriverName or '—' }}</td>
+        <td>{{ m.order_actions(o, request.full_path) }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="10" class="text-center text-secondary py-4">No orders match these filters.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{{ m.action_modals(request.full_path) }}
+{% endblock %}

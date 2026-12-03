@@ -1,66 +1,123 @@
 {% extends "base.html" %}
-{% block title %}§3.3 Analytics — Ahamove A2{% endblock %}
+{% block title %}Analytics{% endblock %}
 {% block content %}
-<h1 class="screen-title">§3.3 Service Analytics &amp; Function Tester</h1>
-<p class="screen-sub">Top: <code>sp_Service_RevenueAndDriverKPI</code>. Bottom: cursor functions (Track E / C).</p>
+<h1 class="h4 mb-3">Analytics</h1>
 
-<div class="card-form">
-  <h2 class="h5">Service KPIs</h2>
-  <form method="post" class="row g-2 align-items-end">
-    <input type="hidden" name="panel" value="kpi">
-    <div class="col-md-2"><label class="form-label">City</label><input class="form-control" name="city_id" value="SGN"></div>
-    <div class="col-md-2"><label class="form-label">Start</label><input class="form-control" type="date" name="start_date" value="2026-10-01"></div>
-    <div class="col-md-2"><label class="form-label">End</label><input class="form-control" type="date" name="end_date" value="2026-11-30"></div>
-    <div class="col-md-2"><label class="form-label">Min orders (HAVING)</label><input class="form-control" name="min_completed_orders" value="2"></div>
-    <div class="col-md-2"><label class="form-label">Min revenue (HAVING)</label><input class="form-control" name="min_gross_revenue" value="100000"></div>
-    <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Run KPI</button></div>
+<div class="card card-body mb-3">
+  <h2 class="h6 text-uppercase text-secondary">Service KPIs</h2>
+  <form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="k-city">City</label>
+      <select class="form-select" id="k-city" name="city">
+        <option value="">All cities</option>
+        {% for c in cities %}<option value="{{ c.CityID }}" {{ 'selected' if f.city == c.CityID }}>{{ c.CityName }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="k-start">Completed from</label>
+      <input class="form-control" type="date" id="k-start" name="start" value="{{ f.start }}" required>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="k-end">Completed to</label>
+      <input class="form-control" type="date" id="k-end" name="end" value="{{ f.end }}" required>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="k-orders">Min. orders</label>
+      <input class="form-control" type="number" min="0" id="k-orders" name="min_orders" value="{{ f.min_orders }}">
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="k-rev">Min. revenue</label>
+      <input class="form-control" type="number" min="0" step="1000" id="k-rev" name="min_revenue" value="{{ f.min_revenue }}">
+    </div>
+    <div class="col-6 col-md-2"><button class="btn btn-dark w-100">Run</button></div>
   </form>
-  <div class="table-responsive mt-3">
-    <table class="table table-sm data-table">
-      <thead><tr><th>Result</th></tr></thead>
-      <tbody>
-        {% if kpi_rows %}
-          {% for r in kpi_rows %}<tr><td><code>{{ r }}</code></td></tr>{% endfor %}
-        {% else %}
-          <tr><td class="text-muted">No KPI rows yet.</td></tr>
-        {% endif %}
-      </tbody>
+  {% if kpi_error %}<div class="alert alert-danger mb-0">{{ kpi_error }}</div>{% else %}
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead class="table-light">
+        <tr><th>Service</th><th class="text-end">Orders</th><th class="text-end">Drivers</th>
+            <th class="text-end">Gross revenue</th><th class="text-end">Commission</th>
+            <th class="text-end">Avg. order</th><th class="text-end">Avg. rating</th></tr>
+      </thead>
+      {% for r in kpi %}
+        <tr>
+          <td>{{ r.SvcName }} <span class="text-secondary small">{{ r.CityName }}</span></td>
+          <td class="text-end">{{ r.CompletedOrders }}</td>
+          <td class="text-end">{{ r.ActiveDrivers }}</td>
+          <td class="text-end">{{ r.GrossRevenue|vnd }}</td>
+          <td class="text-end">{{ r.PlatformCommission|vnd }}</td>
+          <td class="text-end">{{ r.AvgOrderValue|vnd }}</td>
+          <td class="text-end">{{ r.AvgRating if r.AvgRating is not none else '—' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="text-secondary">No service passes these filters.</td></tr>
+      {% endfor %}
     </table>
   </div>
+  {% endif %}
 </div>
 
-<div class="row">
-  <div class="col-md-6">
-    <div class="card-form">
-      <h2 class="h5">Driver settlement → <code>fn_CalculateDriverNetSettlement</code></h2>
-      <form method="post" class="row g-2">
-        <input type="hidden" name="panel" value="settlement">
-        <div class="col-4"><label class="form-label">DriverID</label><input class="form-control" name="driver_id" value="6"></div>
-        <div class="col-4"><label class="form-label">Start</label><input class="form-control" name="start_datetime" value="2026-10-01 00:00:00"></div>
-        <div class="col-4"><label class="form-label">End</label><input class="form-control" name="end_datetime" value="2026-11-30 23:59:59"></div>
-        <div class="col-12"><button class="btn btn-success" type="submit">Evaluate</button></div>
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card card-body h-100">
+      <h2 class="h6 text-uppercase text-secondary">Driver settlement</h2>
+      <form method="get" class="row g-2 align-items-end mb-3">
+        <div class="col-12 col-md-5">
+          <label class="form-label small" for="s-driver">Driver</label>
+          <select class="form-select" id="s-driver" name="driver">
+            {% for d in drivers %}<option value="{{ d.AccountID }}" {{ 'selected' if f.driver == d.AccountID|string }}>#{{ d.AccountID }} {{ d.Name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small" for="s-start">From</label>
+          <input class="form-control" type="date" id="s-start" name="s_start" value="{{ f.s_start }}" required>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small" for="s-end">To</label>
+          <input class="form-control" type="date" id="s-end" name="s_end" value="{{ f.s_end }}" required>
+        </div>
+        <div class="col-12 col-md-1"><button class="btn btn-dark w-100">Go</button></div>
       </form>
-      {% if settlement %}<p class="mt-3 mb-0"><strong>Result:</strong> {{ settlement }}</p>{% endif %}
+      {% if settlement_error %}<div class="alert alert-danger mb-0">{{ settlement_error }}</div>
+      {% else %}
+        <ul class="list-group">
+          {% for part in settlement %}<li class="list-group-item {{ 'fw-semibold' if loop.first or loop.last }}">{{ part }}</li>{% endfor %}
+        </ul>
+      {% endif %}
     </div>
   </div>
-  <div class="col-md-6">
-    <div class="card-form">
-      <h2 class="h5">Fleet compliance → <code>fn_EvaluateFleetCompliance</code></h2>
-      <form method="post" class="row g-2">
-        <input type="hidden" name="panel" value="fleet">
-        <div class="col-6">
-          <label class="form-label" for="fleet-owner-id">OwnerID</label>
-          <input class="form-control" id="fleet-owner-id" type="number" name="owner_id"
-                 min="1" max="2147483647" value="{{ fleet_owner_id }}" required>
+
+  <div class="col-lg-6">
+    <div class="card card-body h-100">
+      <h2 class="h6 text-uppercase text-secondary">Fleet compliance</h2>
+      <form method="get" class="row g-2 align-items-end mb-3">
+        <div class="col-12 col-md-6">
+          <label class="form-label small" for="fl-owner">Vehicle owner</label>
+          <select class="form-select" id="fl-owner" name="owner">
+            {% for o in owners %}
+              <option value="{{ o.OwnerID }}" {{ 'selected' if f.owner == o.OwnerID|string }}>
+                #{{ o.OwnerID }} {{ o.Name or '—' }}
+              </option>
+            {% endfor %}
+          </select>
         </div>
-        <div class="col-6">
-          <label class="form-label" for="fleet-reference-date">Reference date</label>
-          <input class="form-control" id="fleet-reference-date" type="date" name="reference_date"
-                 min="1000-01-01" max="9999-12-31" value="{{ fleet_reference_date }}" required>
+        <div class="col-8 col-md-4">
+          <label class="form-label small" for="fl-date">Reference date</label>
+          <input class="form-control" type="date" id="fl-date" name="ref_date" value="{{ f.ref_date }}" min="1000-01-01" required>
         </div>
-        <div class="col-12"><button class="btn btn-success" type="submit">Evaluate</button></div>
+        <div class="col-4 col-md-2"><button class="btn btn-dark w-100">Go</button></div>
       </form>
-      {% if fleet %}<p class="mt-3 mb-0"><strong>Result:</strong> {{ fleet }}</p>{% endif %}
+      {% if fleet_error %}<div class="alert alert-danger mb-0">{{ fleet_error }}</div>
+      {% else %}
+        <ul class="list-group">
+          {% for part in fleet %}
+            <li class="list-group-item {{ 'fw-semibold' if loop.first }}
+                {{ 'list-group-item-danger' if loop.last and 'BLOCKED' in part }}
+                {{ 'list-group-item-success' if loop.last and part.endswith('=OK') }}
+                {{ 'list-group-item-warning' if loop.last and 'UNKNOWN' in part }}">{{ part }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
     </div>
   </div>
 </div>

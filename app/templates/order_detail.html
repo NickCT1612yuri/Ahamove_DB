@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Order #{{ o.OrderID }}{% endblock %}
+{% block content %}
+{% set here = url_for('orders.order_detail', order_id=o.OrderID) %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('orders.list_orders') }}">← Orders</a>
+  <h1 class="h4 mb-0">Order #{{ o.OrderID }}</h1>
+  {{ m.status_badge(o.Status) }}
+  <span class="text-secondary">{{ o.SvcName }} · {{ o.PaymentMethod }}</span>
+  <div class="ms-auto">{{ m.order_actions(o, here) }}</div>
+</div>
+
+<div class="row g-3">
+  {# ---------------------------------------------------------------- left column #}
+  <div class="col-lg-5">
+    <div class="card card-body mb-3">
+      <h2 class="h6 text-uppercase text-secondary">Fee</h2>
+      <table class="table table-sm mb-2">
+        <tr><td>Distance fee <span class="text-secondary small">({{ o.Distance }} km)</span></td><td class="text-end">{{ o.DistanceFee|vnd }}</td></tr>
+        <tr><td>Stop fee</td><td class="text-end">{{ o.StopFee|vnd }}</td></tr>
+        <tr><td>Special requests</td><td class="text-end">{{ o.RequestFee|vnd }}</td></tr>
+        <tr><td>Discount {% if o.PromoCode %}<span class="badge text-bg-light border">{{ o.PromoCode }}</span>{% endif %}</td>
+            <td class="text-end">−{{ o.Discount|vnd }}</td></tr>
+        <tr class="fw-bold"><td>Total fee</td><td class="text-end">{{ o.TotalFee|vnd }}</td></tr>
+      </table>
+      <div class="small">
+        Customer <strong>{{ o.CustomerName }}</strong> ({{ o.CustomerPhone }})
+        {% if user.type != 'DRIVER' %}wallet: <strong>{{ o.CustomerBalance|vnd }}</strong>{% if o.CustomerCredit %} · credit {{ o.CustomerCredit|vnd }}{% endif %}{% endif %}
+      </div>
+    </div>
+
+    <div class="card card-body mb-3">
+      <h2 class="h6 text-uppercase text-secondary">Special requests</h2>
+      <table class="table table-sm align-middle">
+        {% for r in requests %}
+          <tr>
+            <td>{{ r.ReqName }}</td>
+            <td class="text-end small">{{ r.Quantity }} × {{ r.Price|vnd }}</td>
+            <td class="text-end">{{ r.Subtotal|vnd }}</td>
+          </tr>
+        {% else %}
+          <tr><td class="text-secondary">None.</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+
+    {% if editable %}
+    <div class="card card-body mb-3">
+      <h2 class="h6 text-uppercase text-secondary">Edit details</h2>
+      <form method="post" action="{{ url_for('orders.edit_order', order_id=o.OrderID) }}" class="row g-2">
+        <div class="col-6">
+          <label class="form-label small" for="e-weight">Weight (kg)</label>
+          <input class="form-control form-control-sm" id="e-weight" name="weight" type="number" step="0.1" min="0.1" value="{{ o.Weight }}" required>
+        </div>
+        <div class="col-6">
+          <label class="form-label small" for="e-promo">Promotion</label>
+          <select class="form-select form-select-sm" id="e-promo" name="promo_code">
+            <option value="">No promotion</option>
+            {% for p in promotions %}<option {{ 'selected' if o.PromoCode == p.PromoCode }}>{{ p.PromoCode }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-6">
+          <label class="form-label small" for="e-sched">Scheduled pick-up</label>
+          <input class="form-control form-control-sm" id="e-sched" name="scheduled_at" type="datetime-local"
+                 value="{{ o.ScheduledAt.strftime('%Y-%m-%dT%H:%M') if o.ScheduledAt else '' }}">
+        </div>
+        <div class="col-12">
+          <div class="form-label small mb-1">Special requests <span class="text-secondary">(0 = none)</span></div>
+          {% for r in offered %}
+            <div class="input-group input-group-sm mb-1">
+              <span class="input-group-text flex-grow-1">{{ r.ReqName }} · {{ r.Price|vnd }}{{ ' / unit, max ' ~ r.MaxInput if r.RequestType == 'PER_UNIT' else ' (yes/no)' }}</span>
+              <input type="hidden" name="request_code" value="{{ r.RequestCode }}">
+              <input class="form-control" style="max-width: 5rem" type="number" min="0" name="qty_{{ r.RequestCode }}"
+                     value="{{ r.Quantity }}" aria-label="{{ r.ReqName }} quantity">
+            </div>
+          {% endfor %}
+        </div>
+        <div class="col-12"><button class="btn btn-sm btn-primary">Save changes</button></div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+
+  {# ---------------------------------------------------------------- right column #}
+  <div class="col-lg-7">
+    <div class="card card-body mb-3">
+      <h2 class="h6 text-uppercase text-secondary">Timeline</h2>
+      <div class="row small row-cols-2 row-cols-md-3 g-2">
+        <div><span class="text-secondary">Created</span><br>{{ o.CreatedAt }}</div>
+        {% if o.ScheduledAt %}<div><span class="text-secondary">Scheduled</span><br>{{ o.ScheduledAt }}</div>{% endif %}
+        {% if o.AcceptedAt %}<div><span class="text-secondary">Accepted by
+          {% if user.type == 'STAFF' %}<a href="{{ url_for('account.driver_detail', driver_id=o.DriverID) }}">{{ o.DriverName }}</a>{% else %}{{ o.DriverName }}{% endif %}</span><br>{{ o.AcceptedAt }}</div>{% endif %}
+        {% if o.StartedAt %}<div><span class="text-secondary">Started</span><br>{{ o.StartedAt }}</div>{% endif %}
+        {% if o.CompletedAt %}<div><span class="text-secondary">Completed</span><br>{{ o.CompletedAt }}</div>{% endif %}
+        {% if o.CancelledAt %}<div><span class="text-secondary">Cancelled by {{ o.CancelledByName or 'SYSTEM' }}</span><br>{{ o.CancelledAt }}
+          {% if o.CancelReason %}<br><em>“{{ o.CancelReason }}”</em>{% endif %}</div>{% endif %}
+        {% if o.WithdrawCount %}<div><span class="text-secondary">Driver withdrawals</span><br>{{ o.WithdrawCount }}/5</div>{% endif %}
+        {% if o.RatingStars %}<div><span class="text-secondary">Rating</span><br>{{ '★' * o.RatingStars }} {{ o.RatingComment or '' }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="card card-body mb-3">
+      <h2 class="h6 text-uppercase text-secondary">Route</h2>
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>#</th><th>Address</th><th>Contact</th><th class="text-end">COD</th><th>Status</th></tr></thead>
+        {% for p in points %}
+          <tr>
+            <td>{{ 'Pick-up' if p.SeqNo == 0 else p.SeqNo }}</td>
+            <td>{{ p.Address }}{% if p.TrackingNumber %}<div class="small text-secondary">{{ p.TrackingNumber }}</div>{% endif %}</td>
+            <td class="small">{{ p.ContactName }}<br>{{ p.ContactMobile }}</td>
+            <td class="text-end">{{ p.COD|vnd if p.COD else '—' }}</td>
+            <td class="small">{{ p.PointStatus }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    </div>
+
+    <div class="card card-body mb-3">
+      <h2 class="h6 text-uppercase text-secondary">Wallet ledger of this order</h2>
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Txn</th><th>Type</th><th>Account</th><th class="text-end">Amount</th><th>Time</th></tr></thead>
+        {% for t in ledger %}
+          <tr>
+            <td>{{ t.TxnID }}</td>
+            <td>{{ t.TxnType }}{% if t.SeqNo %} <span class="small text-secondary">@{{ t.SeqNo }}</span>{% endif %}</td>
+            <td class="small">{{ t.AccountType|lower }} #{{ t.AccountID }} {{ t.Name }}</td>
+            <td class="text-end {{ 'text-success' if t.Amount > 0 else 'text-danger' }}">{{ '+' if t.Amount > 0 }}{{ t.Amount|vnd }}</td>
+            <td class="small">{{ t.CreatedAt }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="text-secondary">No transactions (cash orders are only booked when completed).</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
+
+{{ m.action_modals(here) }}
+{% endblock %}

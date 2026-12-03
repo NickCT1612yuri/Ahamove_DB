@@ -1,2 +1,0 @@
--- Track C seed now lives in sql/02_seed.sql.
--- See docs/track-packs/TRACK_C/04_flask_notes.md for a standalone demo.

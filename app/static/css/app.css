@@ -1,63 +1,33 @@
-:root {
-  --bg: #f6f8fb;
-  --ink: #1a2332;
-  --accent: #0b6e4f;
-  --muted: #5b6b7c;
-}
-
 body {
-  background: var(--bg);
-  color: var(--ink);
-  font-family: "Segoe UI", system-ui, sans-serif;
+  background: #f5f7fa;
+  padding-bottom: 6rem;
 }
 
-.navbar-brand {
-  font-weight: 700;
-  letter-spacing: 0.02em;
+.card {
+  border-color: #e3e8ef;
 }
 
-.nav-link.active {
-  font-weight: 600;
+h2.h6 {
+  letter-spacing: 0.04em;
+  font-size: 0.8rem;
 }
 
-.screen-title {
-  margin: 1.25rem 0 0.5rem;
-}
-
-.screen-sub {
-  color: var(--muted);
-  margin-bottom: 1.25rem;
-}
-
+/* Debug footer: the CALL / SELECT statements this page sent to MySQL. */
 .sql-footer {
-  position: sticky;
+  position: fixed;
   bottom: 0;
-  background: #12202f;
-  color: #d7e6f5;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.85rem;
-  padding: 0.65rem 1rem;
-  border-top: 3px solid var(--accent);
+  left: 0;
+  right: 0;
+  max-height: 6rem;
+  overflow-y: auto;
+  background: #111827;
+  color: #e5e7eb;
+  font-size: 0.78rem;
+  padding: 0.4rem 0;
 }
 
-.card-form {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.5rem;
-  padding: 1rem 1.1rem;
-  margin-bottom: 1rem;
-}
-
-table.data-table th {
-  white-space: nowrap;
-}
-
-table.data-table td .badge {
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-table.data-table td .btn-sm {
-  padding: 0.15rem 0.4rem;
-  font-size: 0.75rem;
+.sql-footer code {
+  color: #86efac;
+  white-space: pre-wrap;
+  word-break: break-all;
 }
