@@ -60,19 +60,22 @@
             {% for p in promotions %}<option {{ 'selected' if o.PromoCode == p.PromoCode }}>{{ p.PromoCode }}</option>{% endfor %}
           </select>
         </div>
+        {% if o.Status == 'IDLE' %}
         <div class="col-6">
           <label class="form-label small" for="e-sched">Scheduled pick-up</label>
           <input class="form-control form-control-sm" id="e-sched" name="scheduled_at" type="datetime-local"
-                 value="{{ o.ScheduledAt.strftime('%Y-%m-%dT%H:%M') if o.ScheduledAt else '' }}">
+                 value="{{ o.ScheduledAt.strftime('%Y-%m-%dT%H:%M') }}">
         </div>
+        {% endif %}
         <div class="col-12">
           <div class="form-label small mb-1">Special requests <span class="text-secondary">(0 = none)</span></div>
           {% for r in offered %}
-            <div class="input-group input-group-sm mb-1">
-              <span class="input-group-text flex-grow-1">{{ r.ReqName }} · {{ r.Price|vnd }}{{ ' / unit, max ' ~ r.MaxInput if r.RequestType == 'PER_UNIT' else ' (yes/no)' }}</span>
+            <div class="d-flex align-items-center gap-2 mb-1 small">
+              <label class="flex-grow-1" for="q-{{ r.RequestCode }}">{{ r.ReqName }}
+                <span class="text-secondary">· {{ r.Price|vnd }}{{ ' / unit, max ' ~ r.MaxInput if r.RequestType == 'PER_UNIT' else ' (yes/no)' }}</span></label>
               <input type="hidden" name="request_code" value="{{ r.RequestCode }}">
-              <input class="form-control" style="max-width: 5rem" type="number" min="0" name="qty_{{ r.RequestCode }}"
-                     value="{{ r.Quantity }}" aria-label="{{ r.ReqName }} quantity">
+              <input class="form-control form-control-sm flex-shrink-0" style="width: 4.5rem" type="number" min="0"
+                     id="q-{{ r.RequestCode }}" name="qty_{{ r.RequestCode }}" value="{{ r.Quantity }}">
             </div>
           {% endfor %}
         </div>

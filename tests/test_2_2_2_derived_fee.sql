@@ -61,11 +61,11 @@ CALL _expect_error('request the service does not offer',
   'INSERT INTO ORDER_REQUEST VALUES (102, ''RETURN_TRIP'', 1)', 'C5_Request');
 CALL _expect_error('requests are frozen once a driver accepted',
   'INSERT INTO ORDER_REQUEST VALUES (105, ''WAITING'', 1)', 'C4_Fee');
-CALL _expect_error('driver wallet below -CreditLimit',
-  'INSERT INTO TRANSACTION (TxnType, Amount, CreatedAt, AccountID, OrderID) VALUES (''COMMISSION'', -900000, NOW(), 7, 107)',
+CALL _expect_error('driver wallet below -CreditLimit (commission of order 107 raised to 900,000)',
+  'UPDATE TRANSACTION SET Amount = -900000 WHERE OrderID = 107 AND TxnType = ''COMMISSION''',
   'C11_Wallet');
-CALL _expect_error('customer wallet cannot cover a bigger fee (customer 2, order 108 is closed)',
-  'INSERT INTO TRANSACTION (TxnType, Amount, CreatedAt, AccountID, OrderID) VALUES (''PAYMENT'', -900000, NOW(), 2, 108)',
+CALL _expect_error('customer wallet below its limit (payment of order 108 raised to 900,000)',
+  'UPDATE TRANSACTION SET Amount = -900000 WHERE OrderID = 108 AND TxnType = ''PAYMENT''',
   'C11_Wallet');
 
 ROLLBACK;

@@ -62,21 +62,21 @@
     <div class="card card-body h-100">
       <h2 class="h6 text-uppercase text-secondary">Driver settlement</h2>
       <form method="get" class="row g-2 align-items-end mb-3">
-        <div class="col-12 col-md-5">
+        <div class="col-12">
           <label class="form-label small" for="s-driver">Driver</label>
           <select class="form-select" id="s-driver" name="driver">
             {% for d in drivers %}<option value="{{ d.AccountID }}" {{ 'selected' if f.driver == d.AccountID|string }}>#{{ d.AccountID }} {{ d.Name }}</option>{% endfor %}
           </select>
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col">
           <label class="form-label small" for="s-start">From</label>
           <input class="form-control" type="date" id="s-start" name="s_start" value="{{ f.s_start }}" required>
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col">
           <label class="form-label small" for="s-end">To</label>
           <input class="form-control" type="date" id="s-end" name="s_end" value="{{ f.s_end }}" required>
         </div>
-        <div class="col-12 col-md-1"><button class="btn btn-dark w-100">Go</button></div>
+        <div class="col-auto"><button class="btn btn-dark">Go</button></div>
       </form>
       {% if settlement_error %}<div class="alert alert-danger mb-0">{{ settlement_error }}</div>
       {% else %}

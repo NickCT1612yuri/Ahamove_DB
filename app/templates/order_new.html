@@ -93,10 +93,10 @@
           {% for d in dropoffs %}
           <div class="row g-2 align-items-end drop-row mb-2">
             <div class="col-auto"><span class="badge text-bg-light border drop-no">{{ loop.index }}</span></div>
-            <div class="col-md-4">
+            <div class="col-md">
               <input class="form-control" name="drop_address" placeholder="Address" maxlength="255" required value="{{ d.address }}">
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
               <input class="form-control" name="drop_name" placeholder="Recipient name" maxlength="100" required value="{{ d.name }}">
             </div>
             <div class="col-md-2">
@@ -105,7 +105,7 @@
             </div>
             <div class="col-md-2">
               <input class="form-control" name="drop_cod" type="number" min="0" step="1000" placeholder="COD (VND)"
-                     value="{{ d.cod if d.cod is not none else '' }}">
+                     value="{{ d.cod or '' }}">
             </div>
             <div class="col-auto">
               <button type="button" class="btn btn-outline-danger remove-drop" title="Remove">×</button>

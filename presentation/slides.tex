@@ -1,0 +1,928 @@
+% !TeX program = xelatex
+% =============================================================================
+%  Database Systems (CO2013), Assignment 2: presentation slides
+%  Build (from this folder):  xelatex slides && xelatex slides
+% =============================================================================
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{amssymb}
+\usepackage{fontspec}
+\setsansfont{Helvetica Neue}
+\setmonofont[Scale=0.86]{Menlo}
+\usepackage{booktabs,tabularx,array,colortbl}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+
+% ------------------------------------------------------------------ theme
+\definecolor{bk}{HTML}{1F3A8A}
+\definecolor{ac}{HTML}{C2410C}
+\definecolor{ok}{HTML}{15803D}
+\definecolor{mut}{HTML}{6B7280}
+\definecolor{soft}{HTML}{EEF2FF}
+\definecolor{code}{HTML}{F8FAFC}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{frametitle}{fg=bk}
+\setbeamercolor{structure}{fg=bk}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{itemize items}{\color{bk}\textbullet}
+\setbeamertemplate{itemize subitem}{\color{mut}--}
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+\setbeamertemplate{frametitle}{%
+  \vspace*{2mm}\insertframetitle\hfill{\normalsize\mdseries\color{mut}\insertframesubtitle}\par
+  \vspace*{-1mm}{\color{bk}\rule{\linewidth}{0.6pt}}}
+\setbeamertemplate{footline}{%
+  \hspace*{7mm}{\tiny\color{mut}Ahamove A2 · \insertsectionhead}\hfill
+  {\tiny\color{mut}\insertframenumber}\hspace*{7mm}\vspace*{2mm}}
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\who}[1]{\framesubtitle{#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\fd}{\ensuremath{\rightarrow}}
+\newcommand{\good}{{\color{ok}\textbf{BCNF}}}
+\newcommand{\yes}{{\color{ok}$\checkmark$}}
+\newcommand{\demo}[1]{\par\smallskip{\footnotesize\colorbox{soft}{\strut\color{bk}\textbf{Demo:} #1}}}
+
+\lstdefinestyle{sql}{language=SQL, basicstyle=\ttfamily\fontsize{6.4}{7.5}\selectfont,
+  keywordstyle=\color{bk}\bfseries, commentstyle=\color{mut}\itshape, stringstyle=\color{ac},
+  backgroundcolor=\color{code}, frame=single, rulecolor=\color{soft}, framesep=2pt,
+  columns=fullflexible, keepspaces=true, showstringspaces=false,
+  morekeywords={TRIGGER,BEFORE,AFTER,EACH,ROW,SIGNAL,SQLSTATE,CALL,DECLARE,CURSOR,FETCH,LOOP,LEAVE,
+    IF,ELSEIF,THEN,END,PROCEDURE,FUNCTION,RETURNS,RETURN,PRECEDES,COALESCE,HAVING,UNIQUE,KEY,CHECK,
+    CONSTRAINT,IFNULL,CASE,WHEN,ELSE,OPEN,CLOSE,FOR,NOT,FOUND,HANDLER,CONTINUE,BOOLEAN,BIGINT,EXISTS,
+    INTERVAL,DAY,LEFT},
+  literate={→}{{$\rightarrow$}}1 {≤}{{$\le$}}1 {…}{{\ldots}}1}
+\lstset{style=sql}
+
+\begin{document}
+
+% =============================================================================
+\begin{frame}[plain]
+  \begin{columns}[c]
+    \column{0.62\textwidth}
+    {\color{mut}\small HO CHI MINH CITY UNIVERSITY OF TECHNOLOGY\\Faculty of Computer Science and Engineering}\par\vspace{8mm}
+    {\color{bk}\LARGE\bfseries Ahamove Logistics Platform}\par\vspace{2mm}
+    {\large Assignment 2: from the A1 design to a working MySQL database and web app}\par\vspace{6mm}
+    {\small Database Systems (CO2013) · Advisor: Dương Huỳnh Anh Đức}\par
+    {\small\color{mut} December 2026}
+    \column{0.34\textwidth}\centering
+    \includegraphics[width=0.5\linewidth]{figures/hcmut.png}\par\vspace{5mm}
+    \footnotesize
+    \begin{tabular}{@{}llr@{}}
+      A & Võ Minh Trí & 2453323\\
+      B & Lê Minh Nhật & 2452891\\
+      C & Nguyễn Trọng Nhân & 2452883\\
+      D & Dương Minh Nhật & 2452889\\
+      E & Trần Thế Nhân & 2452886
+    \end{tabular}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\section{Introduction}
+\begin{frame}{Team and running order}\who{Presenter B}
+  \footnotesize\setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\linewidth}{@{}l P{2.6cm} L P{3cm}@{}}
+    \toprule
+    & Member & Owns (spec section and SQL objects) & Slides · demo steps\\
+    \midrule
+    \textbf{A} & Võ Minh Trí & §2.1 CRUD procedures on \code{ORDER}, life-cycle trigger · §3.1 New order, Order detail & 15–16, 23 · 1–2, C6, 10–14\\
+    \textbf{B} & Lê Minh Nhật & §1.2 sample data · §2.2.2 derived chain RequestFee \fd{} TotalFee \fd{} Balance & 2–6, 14, 18 · 3–6b\\
+    \textbf{C} & Nguyễn Trọng Nhân & §2.2.1 C8 driver-eligibility trigger · §2.4.2 fleet-compliance function & 17, 22 · 7–9, 20\\
+    \textbf{D} & Dương Minh Nhật & §1.1 schema, keys and \textbf{FD analysis} · §2.3.1 search procedure · §3.2 Orders list & 7–13, 19, 24 · 15–19\\
+    \textbf{E} & Trần Thế Nhân & §2.3.2 KPI procedure · §2.4.1 settlement function · §3.3 Analytics · closing & 20–21, 25, 27 · 21–23\\
+    \bottomrule
+  \end{tabularx}
+  \vspace{4mm}
+  \begin{itemize}\small
+    \item \textbf{Part 1, slides ($\approx$15 min):} A1 recap \fd{} §1 schema and \textbf{functional dependencies} \fd{} §2 SQL objects, in the order of the spec.
+    \item \textbf{Part 2, live demo ($\approx$9 min):} each member runs their own objects in the web app. Every page footer prints the exact \code{CALL} sent to MySQL.
+    \item Each member wrote at least one §2 object. Each object has a test script \code{tests/test\_*.sql} that prints PASS/FAIL.
+  \end{itemize}
+\end{frame}
+
+% =============================================================================
+\section{A1 recap}
+\begin{frame}{What we modelled in A1}\who{Presenter B}
+  \begin{columns}[T]
+    \column{0.46\textwidth}\footnotesize
+    A multi-city delivery platform modelled on Ahamove.
+    \begin{itemize}
+      \item \textbf{Accounts}: customer, driver, staff (disjoint specialization of \code{ACCOUNT}); partners with child accounts and roles.
+      \item \textbf{Services} per city and vehicle group: tariff, COD limit, max stops, special requests.
+      \item \textbf{Orders}: one pick-up and 1..MaxStops drop-offs, items, proof photos, promotion, rating.
+      \item \textbf{Fleet}: vehicles of a driver or a partner, papers with expiry dates, operations (driver × service × vehicle).
+      \item \textbf{Wallets}: one ledger, \code{TRANSACTION}.
+    \end{itemize}
+    \medskip
+    \textbf{A1 result:} EERD \fd{} \textbf{23 relations}, and \textbf{13 constraint groups C1–C13}.
+    \column{0.52\textwidth}
+    \includegraphics[width=\linewidth]{figures/pp_order_list.jpg}\par\vspace{1mm}
+    \includegraphics[width=\linewidth]{figures/drv_order_flow.jpg}\par
+    {\tiny\color{mut}Reference system surveyed in A1: partner order list, driver order flow.}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{A1 EERD}\who{Presenter B}
+  \centering\includegraphics[height=0.86\textheight]{figures/ahamove_eerd.pdf}
+\end{frame}
+
+\begin{frame}{A1 relational schema \fd{} A2 tables}\who{Presenter B}
+  \begin{columns}[T]
+    \column{0.4\textwidth}\centering
+    \includegraphics[height=0.84\textheight]{figures/ahamove_schema.pdf}
+    \column{0.58\textwidth}\small
+    \textbf{A2 implements the A1 mapping one-to-one}: the same 23 relations, attributes, primary and foreign keys (\code{sql/01\_schema.sql}).\par\medskip
+    \textbf{Derived attributes of the EERD} (dashed ovals):
+    \begin{itemize}\footnotesize
+      \item \code{ORDER.TotalFee}: \textbf{stored}. It is our §2.2.2 attribute, kept right by a trigger chain.
+      \item \code{DRIVER.AvgRating}: \textbf{stored}. Updated when an order is rated (C9). A rated order never changes.
+      \item \code{VEHICLE\_DOC.AlertLevel}: \textbf{not stored}. It depends on \emph{today's date}, not on stored columns, so a column would become wrong without any update. \code{fn\_EvaluateFleetCompliance} computes it.
+    \end{itemize}
+    \medskip
+    \textbf{In MySQL:} 23 tables · 35 foreign keys · 65 \code{CHECK} · 30 triggers · 24 procedures · 5 functions.
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The A2 specification and where each part lives}\who{Presenter B}
+  \scriptsize\setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\linewidth}{@{}P{1.1cm} L P{4.6cm} P{2.4cm}@{}}
+    \toprule
+    Spec & Requirement & Our objects & File / screen\\
+    \midrule
+    1.1 (2 pt) & All tables; PK, FK, data and semantic constraints; CHECK rather than trigger when possible & 23 tables, 65 CHECK; A1 rules that span tables as triggers & \code{01\_schema.sql}, \code{03} §1.1\\
+    1.2 (1 pt) & Meaningful sample data, at least 5 rows per table & 5–31 rows per table, one consistent story & \code{02\_seed.sql}\\
+    2.1 (1 pt) & Insert / update / delete procedures on ONE table; specific errors; delete policy & \code{sp\_Order\_Create}, \code{sp\_Order\_UpdateDetails}, \code{sp\_Order\_UpdateLifecycle}, \code{sp\_Order\_Delete} & New order, Order detail\\
+    2.2.1 & Trigger for a business constraint; which DML can break it & C8 driver eligibility & accepting an order\\
+    2.2.2 & Trigger for a derived attribute; B before A & RequestFee \fd{} TotalFee \fd{} Balance & editing requests\\
+    2.3 (1 pt) & Two query procedures: joins + WHERE + ORDER BY; aggregates + GROUP BY + HAVING & \code{sp\_Order\_SearchDetailed}, \code{sp\_Service\_RevenueAndDriverKPI} & Orders, Analytics\\
+    2.4 (1 pt) & Two functions: IF / LOOP, cursor, queries, input validation & \code{fn\_CalculateDriverNetSettlement}, \code{fn\_EvaluateFleetCompliance} & Analytics\\
+    3.1–3.3 (3 pt) & CRUD screen; list screen through §2.3 with search, sort, update, delete; function screen & Flask app on the same database & \code{app/}\\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+% =============================================================================
+\section{§1.1 Schema and functional dependencies}
+\begin{frame}{How we used functional dependencies}\who{Presenter D}
+  \begin{columns}[T]
+    \column{0.5\textwidth}\footnotesize
+    \textbf{Definitions}
+    \begin{itemize}
+      \item $X \fd Y$ holds in $R$ if any two tuples that agree on $X$ also agree on $Y$. It comes from a \textbf{business rule}, not from the data we happen to have.
+      \item Closure $X^+$: all attributes $X$ determines (Armstrong's rules: reflexivity, augmentation, transitivity).
+      \item $K$ is a \textbf{candidate key} if $K^+ = R$ and no proper subset of $K$ has this property.
+      \item \textbf{BCNF}: for every non-trivial $X \fd A$, $X$ is a superkey. \textbf{3NF}: or $A$ is prime. \textbf{2NF}: no non-prime attribute depends on part of a key.
+    \end{itemize}
+    \column{0.48\textwidth}\footnotesize
+    \textbf{Method, applied to all 23 relations}
+    \begin{enumerate}
+      \item List the FDs that the A1 rules C1–C13 imply.
+      \item Compute closures \fd{} all candidate keys.
+      \item Primary key \fd{} \code{PRIMARY KEY}; other candidate keys \fd{} \code{UNIQUE}.
+      \item Check BCNF. For a non-key FD: decompose, or keep it on purpose and \textbf{guard} it: same row \fd{} \code{CHECK}; other rows or tables \fd{} trigger.
+      \item Snapshots and time-dependent values are \textbf{not} FDs.
+    \end{enumerate}
+    \medskip
+    \colorbox{soft}{\parbox{0.95\linewidth}{\textbf{Result:} 21 relations in BCNF. \code{ORDER} and \code{CUSTOMER} are in 2NF \textbf{by design}, each non-key FD guarded. \code{TRANSACTION} has two conditional keys.}}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Worked example 1: \code{OPERATION}, the FD stated in A1}\who{Presenter D}
+  \begin{columns}[T]
+    \column{0.5\textwidth}\footnotesize
+    $R$ = \code{OPERATION}(DriverID, CityID, GroupCode, PlateNumber, ActivatedAt, OpStatus)\par\medskip
+    \textbf{Rule (A1 mapping):} for one service a driver uses exactly one vehicle (\code{VEHICLE} is on the ``1'' side of the ternary \code{OPERATES}):
+    \begin{center}\colorbox{soft}{\parbox{0.9\linewidth}{\centering DriverID, CityID, GroupCode \fd{} PlateNumber, ActivatedAt, OpStatus}}\end{center}
+    \textbf{Not an FD:} PlateNumber \fd{} DriverID, because a partner's truck can be driven by several drivers.\par\medskip
+    \textbf{Closure:} $\{\text{DriverID, CityID, GroupCode}\}^+ = R$. Drop any attribute and the closure is no longer $R$, so this is the only candidate key. The only determinant is the key \fd{} \good.
+    \column{0.48\textwidth}
+\begin{lstlisting}
+CREATE TABLE OPERATION (
+  DriverID    INT         NOT NULL,
+  CityID      CHAR(3)     NOT NULL,
+  GroupCode   VARCHAR(20) NOT NULL,
+  PlateNumber VARCHAR(20) NOT NULL,
+  ActivatedAt DATETIME    NOT NULL,
+  OpStatus    VARCHAR(20) NOT NULL,
+  PRIMARY KEY (DriverID, CityID, GroupCode),
+  CONSTRAINT fk_operation_driver
+    FOREIGN KEY (DriverID) REFERENCES DRIVER …,
+  CONSTRAINT fk_operation_service
+    FOREIGN KEY (CityID, GroupCode) REFERENCES SERVICE …,
+  CONSTRAINT fk_operation_vehicle
+    FOREIGN KEY (PlateNumber) REFERENCES VEHICLE …,
+  …
+);
+\end{lstlisting}
+    \footnotesize The C8 trigger relies on this key: for the driver and the order's service it finds \emph{exactly one} vehicle to check.
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Worked example 2: several candidate keys \fd{} PK + UNIQUE}\who{Presenter D}
+  \begin{columns}[T]
+    \column{0.5\textwidth}\footnotesize
+    \code{ACCOUNT}(AccountID, PhoneNumber, Email, Name, AccountStatus, AccountType)
+    \begin{itemize}
+      \item AccountID \fd{} all; PhoneNumber \fd{} AccountID; Email \fd{} AccountID (A1: both unique).
+      \item $\{\text{PhoneNumber}\}^+ = \{\text{PhoneNumber, AccountID}\}^+ = R$.
+      \item Candidate keys \textbf{AccountID, PhoneNumber, Email}. Every determinant is a key \fd{} \good.
+      \item PK is the surrogate AccountID (A1: a phone number can change; as a PK it would be rewritten in the whole order history).
+    \end{itemize}
+    \textbf{Same pattern:} \code{VEHICLE} (PlateNumber, ChassisNo) · \code{PARTNER} (PartnerID, APIKey, IntegrationID, OwnerID) · \code{DRIVER} (AccountID, NationalID, OwnerID) · \code{CITY} (CityID, CityName) · \code{PATH\_POINT} ((OrderID, SeqNo), TrackingNumber).
+    \column{0.48\textwidth}
+\begin{lstlisting}
+CREATE TABLE ACCOUNT (
+  AccountID   INT          NOT NULL,
+  PhoneNumber VARCHAR(20)  NOT NULL,
+  Email       VARCHAR(120) NOT NULL,
+  …
+  PRIMARY KEY (AccountID),
+  UNIQUE KEY uk_account_phone (PhoneNumber),
+  UNIQUE KEY uk_account_email (Email),
+  CONSTRAINT chk_account_phone
+    CHECK (PhoneNumber REGEXP '^0[0-9]{9}$'),
+  …
+);
+\end{lstlisting}
+    \footnotesize Without the \code{UNIQUE}, two rows could share a phone number, which breaks PhoneNumber \fd{} AccountID. Inserting a duplicate phone fails with \code{Duplicate entry}.
+  \end{columns}
+\end{frame}
+
+\begin{frame}{FD verdict for the 23 relations}\who{Presenter D}
+  \scriptsize\setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\linewidth}{@{}P{5.2cm} L l@{}}
+    \toprule
+    Relations & Candidate keys / FDs & Form\\
+    \midrule
+    ACCOUNT, PARTNER, DRIVER, VEHICLE, CITY, PATH\_POINT & several candidate keys, all declared (PK + UNIQUE) & \good\\
+    OWNER, STAFF, PROMOTION, SPECIAL\_REQUEST, SERVICE, SERVICE\_REQUEST, OPERATION, VEHICLE\_DOC, ORDER\_ITEM, ORDER\_REQUEST, PROOF\_PHOTO & one key; every FD has the key on the left & \good\\
+    STAFF\_PERMISSION, PARTNER\_ROLE, ROLE\_PERMISSION & all-key relations (multivalued attributes) & \good\\
+    TRANSACTION & TxnID, plus \textbf{conditional keys}: (OrderID, SeqNo) for COD rows, (OrderID, TxnType) for PAYMENT / REFUND / COMMISSION / EARNING & \good\\
+    \midrule
+    \rowcolor{soft} ORDER & \{DistanceFee, StopFee, RequestFee, Discount\} \fd{} TotalFee; \ CancelledBy \fd{} CancelledByType & 2NF\\
+    \rowcolor{soft} CUSTOMER & ParentID \fd{} PartnerID (a child belongs to its parent's partner, C10) & 2NF\\
+    \bottomrule
+  \end{tabularx}
+  \vspace{3mm}
+  \begin{itemize}\footnotesize
+    \item \textbf{No partial dependency anywhere:} each composite key belongs to a weak entity or an M:N relationship, and its other attributes describe the whole key.
+    \item The three non-key FDs are \textbf{kept on purpose}, and each one is guarded (next slide). Full table: appendix A.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Non-key FDs we keep, and how the database guards them}\who{Presenter D}
+  \begin{columns}[T]
+    \column{0.52\textwidth}\scriptsize
+    \textbf{1. ORDER: fees \fd{} TotalFee} (OrderID \fd{} fees \fd{} TotalFee is transitive)
+    \begin{itemize}
+      \item Kept: it is the derived attribute of §2.2.2, and reports sum it.
+      \item Guarded in the \textbf{same row} by a \code{CHECK}, so no update anomaly is possible.
+    \end{itemize}
+    \textbf{2. ORDER: CancelledBy \fd{} CancelledByType}
+    \begin{itemize}
+      \item Kept: a SYSTEM cancellation has no account (CancelledBy is NULL), and the one-row CHECK ``staff and system must give a reason'' needs the type in the row.
+      \item The guard reads \code{ACCOUNT}, so it is a trigger: \code{\_assert\_canceller}.
+    \end{itemize}
+    \textbf{3. CUSTOMER: ParentID \fd{} PartnerID}
+    \begin{itemize}
+      \item Kept: a root customer has no parent but still needs PartnerID, and the FK (PartnerID, RoleName) to \code{PARTNER\_ROLE} needs it in the row.
+      \item The guard reads the parent row: C10 trigger.
+    \end{itemize}
+    \column{0.46\textwidth}
+\begin{lstlisting}
+-- 01_schema.sql: same row, so a CHECK
+CONSTRAINT chk_order_total_fee
+  CHECK (TotalFee = DistanceFee + StopFee
+                  + RequestFee - Discount),
+
+-- 03_programmability.sql: other tables
+-- _assert_canceller: CancelledBy is an account
+-- of type CancelledByType; a CUSTOMER canceller
+-- owns the order; a STAFF canceller has
+-- CANCEL_ORDER.
+CREATE TRIGGER trg_Order_BeforeInsert_Canceller …
+CREATE TRIGGER trg_Order_BeforeUpdate_Lifecycle …
+CREATE TRIGGER trg_Customer_BeforeInsert_C10 …
+CREATE TRIGGER trg_Customer_BeforeUpdate_C10 …
+\end{lstlisting}
+    \footnotesize Decomposing would not remove the rule: it would come back as a join in every query and as a check across tables.
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Looks like an FD, but is not one}\who{Presenter D}
+  \scriptsize\setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\linewidth}{@{}P{4.4cm} L P{4.2cm}@{}}
+    \toprule
+    Candidate ``FD'' & Why it does not hold & Consequence\\
+    \midrule
+    (CityID, GroupCode, Distance) \fd{} DistanceFee & Tariffs change. A1 C4 freezes the fee of an order when it is created. & DistanceFee and StopFee are \textbf{snapshots} in ORDER, not redundancy.\\
+    (PromoCode, fees) \fd{} Discount & Promotion terms change. The discount is frozen once a driver accepts. & Discount is stored per order.\\
+    Address \fd{} (Lat, Lng) in PATH\_POINT & Free text; the city is not in PATH\_POINT; coordinates are captured once. & Keep both.\\
+    GroupCode \fd{} RequiredVehicleType in SERVICE & True in today's data, but no rule says so: a city may run EXPRESS on vans. & No 2NF violation; the key stays (CityID, GroupCode).\\
+    (PlateNumber, DocType) \fd{} AlertLevel & AlertLevel changes with \emph{today}, without any update. & Column dropped; computed by \code{fn\_EvaluateFleetCompliance}.\\
+    AccountID \fd{} Balance = SUM(ledger) & It holds, but across two tables (CUSTOMER, TRANSACTION). & Stored for speed; §2.2.2 trigger A keeps it equal.\\
+    \bottomrule
+  \end{tabularx}
+  \vspace{4mm}
+  \begin{center}\small\textit{An FD is a rule of the business. ``Equal in the sample data'' is not enough.}\end{center}
+\end{frame}
+
+\begin{frame}[fragile]{CHECK first, trigger only when needed}\who{Presenter D}
+  \begin{columns}[T]
+    \column{0.4\textwidth}\footnotesize
+    Spec: ``constraints that can be enforced in table creation should not be implemented using triggers''.
+    \begin{itemize}
+      \item \textbf{One row} \fd{} \code{CHECK} (65): formats, signs, time order, status and its columns, C4 fee formula, C13 promotion, balance $\ge -$CreditLimit.
+      \item \textbf{Keys and FDs} \fd{} \code{PRIMARY KEY}, \code{UNIQUE}, functional \code{UNIQUE} indexes for conditional keys.
+      \item \textbf{Other rows or tables} \fd{} trigger (MySQL forbids subqueries in a CHECK).
+    \end{itemize}
+\begin{lstlisting}
+-- conditional key: one active order per driver
+UNIQUE KEY uk_order_one_active_per_driver
+  ((CASE WHEN Status IN ('ACCEPTED', 'IN_PROCESS')
+         THEN DriverID END))
+\end{lstlisting}
+    \column{0.58\textwidth}\scriptsize
+    \textbf{§1.1 triggers for A1 rules that span tables}\par\smallskip
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabularx}{\linewidth}{@{}P{3.3cm} L@{}}
+      \toprule
+      A1 rule & Triggers (\code{trg\_…})\\
+      \midrule
+      Disjoint ACCOUNT subclasses & \code{Account\_BeforeUpdate\_Type}, \code{Staff\_BeforeInsert\_Type}, \code{Driver\_…\_C12}, \code{Customer\_…\_C10}\\
+      C10 partner hierarchy & \code{Customer\_Before\{Insert,Update\}\_C10}, \code{Partner\_…\_C10}\\
+      C12 verifier, owner kind, vehicle owner & \code{Driver\_…\_C12}, \code{Owner\_BeforeUpdate\_Type}, \code{Vehicle\_BeforeUpdate\_Owner}\\
+      C11 who holds each transaction & \code{Txn\_Before\{Insert,Update\}\_Owner}\\
+      C5 BOOLEAN request: MaxInput = 1 & \code{ServiceRequest\_…\_C5}, \code{SpecialRequest\_BeforeUpdate\_C5}\\
+      C6 life cycle; closed orders; rate once & \code{Order\_BeforeUpdate\_Lifecycle}\\
+      C6 point marked once; photo needs a mark & \code{PathPoint\_BeforeUpdate\_MarkOnce}, \code{ProofPhoto\_BeforeInsert\_Marked}\\
+      C7 who cancelled & \code{Order\_BeforeInsert\_Canceller} (+ Lifecycle)\\
+      \bottomrule
+    \end{tabularx}\par\smallskip
+    Tested by \code{tests/test\_1\_1\_a1\_rules.sql} (25 checks, all PASS).
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\section{§1.2 Sample data}
+\begin{frame}{§1.2 Sample data: small, consistent, every row has a role}\who{Presenter B}
+  \begin{columns}[T]
+    \column{0.44\textwidth}\scriptsize\setlength{\tabcolsep}{2.5pt}
+    \begin{tabular}{@{}lr@{\hspace{3mm}}lr@{}}
+      \toprule
+      Table & Rows & Table & Rows\\
+      \midrule
+      ACCOUNT & 18 & SERVICE & 6\\
+      CUSTOMER & 8 & SPECIAL\_REQUEST & 5\\
+      DRIVER & 5 & SERVICE\_REQUEST & 9\\
+      STAFF & 5 & PROMOTION & 5\\
+      STAFF\_PERMISSION & 6 & ORDER & 9\\
+      PARTNER & 5 & PATH\_POINT & 21\\
+      PARTNER\_ROLE & 11 & ORDER\_REQUEST & 6\\
+      ROLE\_PERMISSION & 31 & ORDER\_ITEM & 11\\
+      OWNER & 6 & PROOF\_PHOTO & 7\\
+      VEHICLE & 6 & TRANSACTION & 23\\
+      VEHICLE\_DOC & 8 & OPERATION & 6\\
+      CITY & 5 & & \\
+      \bottomrule
+    \end{tabular}
+    \column{0.54\textwidth}\footnotesize
+    \begin{itemize}
+      \item Loaded with \code{FOREIGN\_KEY\_CHECKS = 1} and every CHECK on, so every row is valid.
+      \item Fees equal the tariffs. BALANCE orders have a PAYMENT; completed orders have EARNING, COMMISSION, COD; the cancelled order has its REFUND. Balances are recomputed as SUM(ledger) at the end.
+      \item \textbf{Every status} is present in orders 101–109 (IDLE, ASSIGNING, ACCEPTED, IN\_PROCESS, COMPLETED, CANCELLED), so each button can be shown.
+      \item \textbf{Every error has an actor:}
+        \begin{itemize}\scriptsize
+          \item customer \#2 has 30,000 ₫ (C3)
+          \item driver \#7 busy, \#8 not verified, \#9 insurance expired (C8)
+          \item staff \#12 has no \code{CANCEL\_ORDER} (C12)
+          \item order 103 already withdrawn 4 times (C7)
+        \end{itemize}
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\section{§2.1 Procedures on ORDER}
+\begin{frame}[fragile]{§2.1 Insert: \code{sp\_Order\_Create}}\who{Presenter A}
+  \begin{columns}[T]
+    \column{0.45\textwidth}\footnotesize
+    One call writes the order, its path points and its payment in one transaction. Each check has its own message:
+    \begin{itemize}\scriptsize
+      \item customer ACTIVE; service exists; weight $>$ 0
+      \item C1: 1..MaxStops drop-offs; address, name, mobile \code{0xxxxxxxxx}
+      \item C2: total COD $\le$ MaxCOD
+      \item C3: CASH\_BY\_RECIPIENT only with one drop-off; BALANCE needs enough wallet
+      \item C6: a scheduled pick-up is $\ge$ 15 min ahead (status IDLE)
+      \item C13: the promotion is valid today
+      \item C4: fee = base + per-km × km + stop fee $-$ discount
+    \end{itemize}
+    Errors use \code{SIGNAL SQLSTATE '45000'} with \code{[Code] explanation}; the UI shows them as they are.
+    \column{0.53\textwidth}
+\begin{lstlisting}
+IF v_drops < 1 OR v_drops > v_max_stops THEN
+  CALL _raise(CONCAT('[C1_Route] Service ', p_CityID, '/',
+    p_GroupCode, ' allows 1 to ', v_max_stops,
+    ' drop-offs; got ', v_drops, '.'));
+END IF;
+…
+SET v_distance_fee = ROUND(v_base + v_per_km * v_distance);
+SET v_stop_fee     = v_stop_unit * (v_drops - 1);
+SET v_discount     = _promo_discount(v_promo,
+                       v_distance_fee + v_stop_fee);
+SET v_total = v_distance_fee + v_stop_fee - v_discount;
+IF p_PaymentMethod = 'BALANCE' THEN
+  CALL _assert_wallet(p_CustomerID, v_total, 0);
+END IF;
+\end{lstlisting}
+    \scriptsize\code{[C1\_Route] Service SGN/BIKE allows 1 to 3 drop-offs; got 4.}\\
+    \code{[C3\_Wallet] Customer \#2 can spend 30,000 VND but the order costs 113,500 VND.}
+    \demo{steps 1–2}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{§2.1 Update and delete}\who{Presenter A}
+  \begin{columns}[T]
+    \column{0.5\textwidth}\footnotesize
+    \textbf{Update: two procedures}
+    \begin{itemize}
+      \item \code{sp\_Order\_UpdateDetails}: weight, promotion, pick-up time, special requests. Only while IDLE / ASSIGNING (C4: fees freeze once a driver accepts). Re-checks C5, C6, C13 and the wallet.
+      \item \code{sp\_Order\_UpdateLifecycle}: one action per call, with its actor:\\
+        {\scriptsize ASSIGN\_DRIVER · WITHDRAW\_DRIVER · START\_TRIP · COMPLETE\_ORDER · CANCEL\_ORDER · RATE\_ORDER}
+      \item Behind it, \code{trg\_Order\_BeforeUpdate\_Lifecycle}: only legal transitions; a closed order is history; a rating is given once.
+    \end{itemize}
+    \column{0.48\textwidth}\footnotesize
+    \textbf{Delete: \code{sp\_Order\_Delete}}
+    \begin{itemize}
+      \item \textbf{Purpose:} remove a booking made by mistake (wrong address, duplicate, test) so it does not pollute searches, KPIs or the ledger.
+      \item \textbf{Allowed:} IDLE / ASSIGNING and never accepted (WithdrawCount = 0), by its customer or staff with \code{SUPERVISE\_ORDER}. The BALANCE payment is deleted first and the §2.2.2 trigger returns the money; points, items and requests cascade.
+      \item \textbf{Refused} (\code{[Delete\_Blocked]}): any other order is history (rating, commission, refund). \textbf{Cancel} keeps the row instead.
+    \end{itemize}
+    \demo{steps 10–14; cancel in 17–19}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\section{§2.2 Triggers}
+\begin{frame}[fragile]{§2.2.1 Business-constraint trigger: C8 driver eligibility}\who{Presenter C}
+  \begin{columns}[T]
+    \column{0.45\textwidth}\footnotesize
+    \textbf{Rule (A1 C8).} A driver may hold an order only if the account is ACTIVE, verified and ONLINE with no other active order, has an ACTIVE operation for the order's service, the vehicle has the required type, capacity $\ge$ weight and no expired paper, and the wallet can absorb COD + commission.\par\medskip
+    \textbf{DML that can break it}
+    \begin{itemize}\scriptsize
+      \item \code{INSERT ORDER} already ACCEPTED / IN\_PROCESS
+      \item \code{UPDATE ORDER}: new driver, status, weight, service
+      \item \code{UPDATE OPERATION} (vehicle) · \code{DELETE OPERATION}
+    \end{itemize}
+    It reads 8 tables, so it cannot be a CHECK. As a trigger it also stops a direct \code{UPDATE} typed in Workbench.
+    \column{0.53\textwidth}
+\begin{lstlisting}
+CREATE TRIGGER trg_Order_BeforeUpdate_DriverEligibility
+BEFORE UPDATE ON `ORDER` FOR EACH ROW
+BEGIN
+  DECLARE v_new_assignment BOOLEAN;
+  IF NEW.Status IN ('ACCEPTED', 'IN_PROCESS') THEN
+    SET v_new_assignment =
+          OLD.Status NOT IN ('ACCEPTED', 'IN_PROCESS')
+       OR NOT (OLD.DriverID <=> NEW.DriverID);
+    IF v_new_assignment OR NEW.Weight <> OLD.Weight
+       OR NEW.CityID <> OLD.CityID
+       OR NEW.GroupCode <> OLD.GroupCode THEN
+      CALL _assert_driver_eligibility(NEW.DriverID,
+        OLD.OrderID, NEW.OrderID, NEW.Weight,
+        NEW.CityID, NEW.GroupCode, v_new_assignment);
+    END IF;
+  END IF;
+END
+\end{lstlisting}
+    \scriptsize\textbf{FD link:} OPERATION's key gives one vehicle per (driver, service); \code{uk\_order\_one\_active\_per\_driver} makes DriverID a key of the active orders.
+    \demo{steps 7–9}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{§2.2.2 Derived attributes: B is computed before A}\who{Presenter B}
+  \begin{columns}[T]
+    \column{0.58\textwidth}
+    \centering
+    \begin{tikzpicture}[node distance=6mm and 9mm, every node/.style={font=\scriptsize},
+        box/.style={draw=bk, fill=soft, rounded corners=2pt, align=center, minimum width=3.4cm, minimum height=9mm, inner sep=3pt},
+        dml/.style={draw=ac, rounded corners=2pt, align=center, minimum width=3cm, inner sep=3pt},
+        ar/.style={-{Stealth[length=2mm]}, thick, bk}, lab/.style={font=\tiny, fill=white, inner sep=1pt}]
+      \node[dml] (req) {INSERT / UPDATE / DELETE\\\code{ORDER\_REQUEST}};
+      \node[box, below=of req] (b) {\textbf{B}: \code{\_order\_reprice}\\RequestFee = $\sum$ Price × Quantity\\then Discount, TotalFee};
+      \node[box, below=of b] (pay) {the order's PAYMENT row\\Amount = $-$TotalFee};
+      \node[box, below=of pay] (a) {\textbf{A}: \code{\_sync\_account\_balance}\\Balance = $\sum$ Amount $\ge -$CreditLimit};
+      \node[dml, left=of a] (txn) {INSERT / UPDATE / DELETE\\\code{TRANSACTION}\\(top-up, completion, refund)};
+      \draw[ar] (req) -- node[lab, right]{AFTER trigger} (b);
+      \draw[ar] (b) -- node[lab, right]{writes} (pay);
+      \draw[ar] (pay) -- node[lab, right]{AFTER trigger} (a);
+      \draw[ar] (txn) -- (a);
+    \end{tikzpicture}\par\smallskip
+    \scriptsize Spec: ``if the trigger for A depends on derived B, B must be computed first''. A reads the PAYMENT that B has just written, never an old TotalFee.
+    \column{0.4\textwidth}\scriptsize
+    \textbf{Triggers}
+    \begin{itemize}
+      \item \code{trg\_OrderReq\_After\{Insert, Update, Delete\}\_Reprice}
+      \item \code{trg\_Txn\_After\{Insert, Update, Delete\}\_SyncBalance}
+    \end{itemize}
+    \textbf{FD view}
+    \begin{itemize}
+      \item B keeps the FD fees \fd{} TotalFee true; the CHECK confirms it.
+      \item A keeps AccountID \fd{} SUM(Amount) true across two tables.
+      \item ORDER\_REQUEST does not copy the price; it is read from SERVICE\_REQUEST, so no second copy can disagree.
+    \end{itemize}
+    \textbf{Checked on the way:} C5 (offered, MaxInput), C4 (frozen after accept), C3 wallet, C11 credit limit.
+    \demo{steps 3–6b}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\section{§2.3 Query procedures}
+\begin{frame}[fragile]{§2.3.1 \code{sp\_Order\_SearchDetailed}: joins + WHERE + ORDER BY}\who{Presenter D}
+  \begin{columns}[T]
+    \column{0.53\textwidth}
+\begin{lstlisting}
+SELECT o.OrderID, o.Status, o.TotalFee, …,
+       ca.Name AS CustomerName, ca.PhoneNumber AS CustomerPhone,
+       s.SvcName, c.CityName, da.Name AS DriverName
+  FROM `ORDER` o
+  JOIN CUSTOMER cu ON cu.AccountID = o.CustomerID
+  JOIN ACCOUNT ca  ON ca.AccountID = cu.AccountID
+  JOIN SERVICE s   ON s.CityID = o.CityID
+                  AND s.GroupCode = o.GroupCode
+  JOIN CITY c      ON c.CityID = o.CityID
+  LEFT JOIN ACCOUNT da ON da.AccountID = o.DriverID
+ WHERE (p_CityID IS NULL OR o.CityID = p_CityID)
+   AND (p_Status IS NULL OR o.Status = p_Status)
+   AND (p_PaymentMethod IS NULL
+        OR o.PaymentMethod = p_PaymentMethod)
+   AND (v_phone = '' OR ca.PhoneNumber
+        LIKE CONCAT('%', v_phone, '%'))
+   AND (p_FromDate IS NULL OR o.CreatedAt >= p_FromDate)
+   AND (p_ToDate IS NULL
+        OR o.CreatedAt < p_ToDate + INTERVAL 1 DAY)
+ ORDER BY
+   CASE WHEN p_SortBy = 'FEE_DESC' THEN o.TotalFee END DESC,
+   …, o.CreatedAt DESC, o.OrderID DESC;
+\end{lstlisting}
+    \column{0.45\textwidth}\footnotesize
+    \begin{itemize}
+      \item 5 tables; 7 inputs, all optional, used in WHERE and ORDER BY.
+      \item Input check: \code{[Search\_Input] From date … is after To date …}. \code{\%} and \code{\_} typed in the phone box are escaped.
+      \item Reads the §2.1 table \code{ORDER}, as the spec requires of at least one procedure.
+      \item \textbf{FD argument:} every join goes from a foreign key to a candidate key (CustomerID \fd{} customer, (CityID, GroupCode) \fd{} service, DriverID \fd{} account). So each order appears \textbf{exactly once}; the LEFT JOIN keeps orders without a driver.
+    \end{itemize}
+    \demo{steps 15–19 on the Orders screen}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{§2.3.2 \code{sp\_Service\_RevenueAndDriverKPI}: GROUP BY + HAVING}\who{Presenter E}
+  \begin{columns}[T]
+    \column{0.53\textwidth}
+\begin{lstlisting}
+SELECT s.CityID, c.CityName, s.GroupCode, s.SvcName,
+       COUNT(*)                     AS CompletedOrders,
+       COUNT(DISTINCT o.DriverID)   AS ActiveDrivers,
+       SUM(o.TotalFee)              AS GrossRevenue,
+       COALESCE(-SUM(t.Amount), 0)  AS PlatformCommission,
+       ROUND(AVG(o.TotalFee))       AS AvgOrderValue,
+       ROUND(AVG(o.RatingStars), 2) AS AvgRating
+  FROM SERVICE s
+  JOIN CITY c    ON c.CityID = s.CityID
+  JOIN `ORDER` o ON o.CityID = s.CityID
+                AND o.GroupCode = s.GroupCode
+  LEFT JOIN TRANSACTION t ON t.OrderID = o.OrderID
+                         AND t.TxnType = 'COMMISSION'
+ WHERE o.Status = 'COMPLETED'
+   AND o.CompletedAt >= p_StartDate
+   AND o.CompletedAt <  p_EndDate + INTERVAL 1 DAY
+   AND (p_CityID IS NULL OR s.CityID = p_CityID)
+ GROUP BY s.CityID, c.CityName, s.GroupCode, s.SvcName
+HAVING COUNT(*) >= IFNULL(p_MinCompletedOrders, 0)
+   AND SUM(o.TotalFee) >= IFNULL(p_MinGrossRevenue, 0)
+ ORDER BY GrossRevenue DESC, CompletedOrders DESC;
+\end{lstlisting}
+    \column{0.45\textwidth}\footnotesize
+    \begin{itemize}
+      \item 4 tables; aggregates, WHERE, GROUP BY, HAVING, ORDER BY. Inputs: city, period, minimum orders, minimum revenue, each validated (\code{[KPI\_Input] …}).
+      \item \textbf{FD argument 1:} CityID \fd{} CityName and (CityID, GroupCode) \fd{} SvcName, so the names in GROUP BY split no group. MySQL's \code{ONLY\_FULL\_GROUP\_BY} accepts them for the same reason.
+      \item \textbf{FD argument 2:} the key \code{uk\_txn\_order\_type} gives (OrderID, `COMMISSION') \fd{} TxnID. The LEFT JOIN adds at most one row per order, so SUM(TotalFee) is not counted twice.
+      \item Commission comes from the ledger, not today's rate: history stays right after a tariff change.
+    \end{itemize}
+    \demo{step 21 on Analytics}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\section{§2.4 Functions}
+\begin{frame}[fragile]{§2.4.1 \code{fn\_CalculateDriverNetSettlement(driver, from, to)}}\who{Presenter E}
+  \begin{columns}[T]
+    \column{0.53\textwidth}
+\begin{lstlisting}
+DECLARE completed_orders CURSOR FOR
+  SELECT o.OrderID, o.TotalFee, o.PaymentMethod,
+         s.CommissionRate
+    FROM `ORDER` o JOIN SERVICE s ON …
+   WHERE o.DriverID = p_DriverID
+     AND o.Status = 'COMPLETED' AND …;
+OPEN completed_orders;
+read_orders: LOOP
+  FETCH completed_orders
+   INTO v_order_id, v_fee, v_payment, v_rate;
+  IF v_done THEN LEAVE read_orders; END IF;
+  SET v_orders = v_orders + 1;  SET v_gross = v_gross + v_fee;
+  SELECT -SUM(Amount) INTO v_value FROM TRANSACTION
+   WHERE OrderID = v_order_id AND AccountID = p_DriverID
+     AND TxnType = 'COMMISSION';
+  SET v_commission = v_commission
+      + IFNULL(v_value, ROUND(v_fee * v_rate / 100));
+  IF v_payment = 'BALANCE' THEN
+    SET v_earning = v_earning + v_fee;
+  ELSE
+    SET v_cash = v_cash + v_fee;
+  END IF;
+  … COD of the SUCCESS drop-offs …
+END LOOP;
+CLOSE completed_orders;
+\end{lstlisting}
+    \column{0.45\textwidth}\footnotesize
+    \begin{itemize}
+      \item \textbf{Cursor} over the driver's completed orders in the period; \textbf{LOOP}; \textbf{IF} per payment method.
+      \item \textbf{Queries inside the loop}: commission from the ledger (falls back to the service rate), COD of successful drop-offs.
+      \item \textbf{Input validation}: missing value, start after end, unknown driver \fd{} \code{[Settlement\_Input] …}.
+      \item Returns orders, fees, commission, wallet earning, cash kept, COD to remit and the \textbf{net wallet change} (C4, C11).
+    \end{itemize}
+    \scriptsize Driver \#6 after the demo: 3 orders, net wallet change $-$144,840 VND.
+    \demo{step 22; also on the driver's My account}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{§2.4.2 \code{fn\_EvaluateFleetCompliance(owner, referenceDate)}}\who{Presenter C}
+  \begin{columns}[T]
+    \column{0.53\textwidth}
+\begin{lstlisting}
+DECLARE fleet_docs CURSOR FOR
+  SELECT d.ExpiryDate
+    FROM VEHICLE v
+    LEFT JOIN VEHICLE_DOC d ON d.PlateNumber = v.PlateNumber
+   WHERE v.OwnerID = p_OwnerID;
+…
+OPEN fleet_docs;
+read_docs: LOOP
+  FETCH fleet_docs INTO v_expiry;
+  IF v_done THEN LEAVE read_docs; END IF;
+  SET v_days = DATEDIFF(v_expiry, p_ReferenceDate);
+  IF v_expiry IS NULL THEN SET v_missing  = v_missing + 1;
+  ELSEIF v_days < 7   THEN SET v_urgent   = v_urgent + 1;
+  ELSEIF v_days <= 14 THEN SET v_alarm    = v_alarm + 1;
+  ELSEIF v_days <= 30 THEN SET v_reminder = v_reminder + 1;
+  ELSE SET v_ok = v_ok + 1;
+  END IF;
+END LOOP;
+CLOSE fleet_docs;
+SET v_score = GREATEST(0, 100 - 5 * v_reminder
+                            - 15 * v_alarm - 25 * v_urgent);
+\end{lstlisting}
+    \column{0.45\textwidth}\footnotesize
+    \begin{itemize}
+      \item \textbf{Cursor} over every paper of the owner's vehicles; the \textbf{IF} chain is the A1 C9 \textbf{AlertLevel} rule (30 / 14 / 7 days).
+      \item \textbf{Validation}: positive owner, valid date, owner exists \fd{} \code{[Fleet\_Input] …}.
+      \item Returns the score, the count per level and \code{DISPATCH = OK / BLOCKED / UNKNOWN}.
+      \item \textbf{FD link:} AlertLevel is a function of (ExpiryDate, \emph{reference date}). The reference date is not stored, so AlertLevel cannot be a column. Here it is computed for any date.
+    \end{itemize}
+    \scriptsize On 2026-11-05: owner \#1 scores 100, DISPATCH=OK; owner \#4 scores 75, DISPATCH=BLOCKED (expired insurance).
+    \demo{steps 20 and 23}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\section{§3 Application}
+\begin{frame}{§3.1 Insert / update / delete: New order and Order detail}\who{Presenter A}
+  \begin{columns}[T]
+    \column{0.48\textwidth}\centering
+    \includegraphics[height=0.66\textheight]{figures/app_new_order_error.png}
+    \column{0.5\textwidth}\centering
+    \includegraphics[height=0.66\textheight]{figures/app_order_detail.png}
+  \end{columns}
+  \vspace{2mm}
+  \footnotesize Every insert, update and delete calls a §2.1 procedure (the footer shows the \code{CALL}). The browser checks formats (\code{required}, \code{pattern}, \code{min}); the database checks the rules. A database error is shown as it is, and the form keeps what the user typed.
+\end{frame}
+
+\begin{frame}{§3.2 List screen: Orders, calling §2.3.1}\who{Presenter D}
+  \begin{columns}[T]
+    \column{0.55\textwidth}\centering
+    \includegraphics[height=0.84\textheight]{figures/app_orders.png}
+    \column{0.43\textwidth}\footnotesize
+    \begin{itemize}
+      \item Inputs: combo boxes (city, status, payment), a text box (phone), date pickers and the sort order become the 7 parameters of \code{sp\_Order\_SearchDetailed}.
+      \item Row actions (Accept, Cancel, Withdraw, Delete) call the §2.1 procedures; New order reuses the §3.1 screen.
+      \item Buttons depend on role and status: a driver sees Accept; a customer sees Cancel, and Delete for drafts.
+      \item Dates are checked in the browser and again in the procedure.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{§3.3 Analytics: one procedure and two functions}\who{Presenter E}
+  \begin{columns}[T]
+    \column{0.55\textwidth}\centering
+    \includegraphics[height=0.84\textheight]{figures/app_analytics.png}
+    \column{0.43\textwidth}\footnotesize
+    \begin{itemize}
+      \item Service KPIs \fd{} \code{sp\_Service\_RevenueAndDriverKPI}: city combo box, two date pickers, minimum orders, minimum revenue.
+      \item Driver settlement \fd{} \code{fn\_CalculateDriverNetSettlement}.
+      \item Fleet compliance \fd{} \code{fn\_EvaluateFleetCompliance}, with a reference date.
+      \item Staff only. A driver's own My account page calls both functions for that driver.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\section{Live demo}
+\begin{frame}{Live demo: fresh database, one block per member}
+  \footnotesize\setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\linewidth}{@{}l l L P{2.2cm}@{}}
+    \toprule
+    Who & Steps & What happens & Objects\\
+    \midrule
+    \textbf{A} & 1–2 & Customer \#1 creates order 110 (9.5 km, 65,500 ₫); then an expired promotion, 4 drop-offs, COD too high & §2.1, §3.1\\
+    \textbf{B} & 3–6b & LOADING × 2 \fd{} fee 95,500, payment and wallet follow; EXPRESS × 2 \fd{} C5; promotion PCT10 \fd{} 90,450; customer \#2 cannot pay \fd{} C3, top up, retry & §2.2.2\\
+    \textbf{C} & 7–9, 20 & Driver \#9 expired insurance, \#8 not verified, \#7 busy, \#6 OFFLINE \fd{} C8 errors; Drivers page & §2.2.1\\
+    \textbf{A} & C6, 10–14 & Scheduled order accepted too early (C6); \#6 accepts and starts; customer cannot cancel; complete \fd{} ledger; rate; delete draft 101 & §2.1\\
+    \textbf{D} & 15–19 & Search (ASSIGNING, phone 0901, highest fee); bad date range; staff \#12 cannot cancel; \#11 cancels with a reason \fd{} refund; 5th withdrawal \fd{} SYSTEM cancel & §2.3.1, §3.2\\
+    \textbf{E} & 21–23 & KPI with HAVING (VAN drops out); settlement of driver \#6; fleet of owners \#1 and \#4 & §2.3.2, §2.4, §3.3\\
+    \bottomrule
+  \end{tabularx}
+  \vspace{3mm}
+  \begin{columns}[T]
+    \column{0.5\textwidth}\scriptsize
+    \textbf{Before:} \code{./sql/reset\_demo.sh}, then \code{cd app \&\& python run.py}. Every step was replayed on a fresh database before today.
+    \column{0.48\textwidth}\scriptsize
+    \textbf{Backup:} the same checks as SQL in \code{tests/test\_*.sql}, runnable in Workbench; \code{./tests/run\_all.sh} runs all 8 files (all PASS).
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\section{Summary}
+\begin{frame}{Spec compliance and penalties}\who{Presenter E}
+  \begin{columns}[T]
+    \column{0.5\textwidth}\footnotesize
+    \textbf{Requirements}
+    \begin{itemize}\scriptsize
+      \item[\yes] All A1 tables, keys and constraints; CHECK before trigger (§1.1)
+      \item[\yes] At least 5 meaningful rows per table (§1.2)
+      \item[\yes] CRUD procedures on \code{ORDER} with specific messages and a delete policy (§2.1)
+      \item[\yes] Constraint trigger with its DML list; derived chain, B before A (§2.2)
+      \item[\yes] 2 query procedures; 2 functions with cursor, LOOP, IF and validation (§2.3, §2.4)
+      \item[\yes] 3 screens on the real database; every write goes through §2.1 (§3)
+    \end{itemize}
+    \column{0.48\textwidth}\footnotesize
+    \textbf{Penalties avoided}
+    \begin{itemize}\scriptsize
+      \item[\yes] No look-alike objects: list vs.\ KPI, settlement vs.\ compliance compute different things on different tables.
+      \item[\yes] Demo data for every success and every error path.
+      \item[\yes] Every member wrote §2 objects and can explain the others'.
+    \end{itemize}
+    \textbf{Known limits, by design}
+    \begin{itemize}\scriptsize
+      \item ``Total'' specialization cannot be checked at INSERT time (the ACCOUNT row comes first); account creation guarantees it.
+      \item Automatic IDLE \fd{} ASSIGNING and time-out cancellation need a scheduler (MySQL EVENT), outside the spec.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[plain]
+  \centering\vfill
+  {\color{bk}\Huge\bfseries Thank you}\par\bigskip
+  {\large Questions?}\par\bigskip
+  {\small\color{mut} Source: \code{sql/}, \code{tests/}, \code{app/} · run with \code{./sql/reset\_demo.sh} and \code{python app/run.py}}
+  \vfill
+\end{frame}
+
+% =============================================================================
+\appendix
+\section{Appendix}
+\begin{frame}{Appendix A: functional dependencies of all relations (1/2)}
+  \scriptsize\setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\linewidth}{@{}P{2.4cm} L P{4.4cm} l@{}}
+    \toprule
+    Relation & Non-trivial FDs (from the A1 rules) & Candidate keys & NF\\
+    \midrule
+    ACCOUNT & AccountID \fd{} all; PhoneNumber \fd{} AccountID; Email \fd{} AccountID & AccountID, PhoneNumber, Email & BCNF\\
+    CUSTOMER & AccountID \fd{} all; \textbf{ParentID \fd{} PartnerID} & AccountID & 2NF*\\
+    DRIVER & AccountID \fd{} all; NationalID \fd{} AccountID; OwnerID \fd{} AccountID & AccountID, NationalID, OwnerID & BCNF\\
+    STAFF & AccountID \fd{} Position & AccountID & BCNF\\
+    STAFF\_PERMISSION & none & (StaffID, Permission) & BCNF\\
+    PARTNER & PartnerID \fd{} all; APIKey, IntegrationID, OwnerID each \fd{} PartnerID & PartnerID, APIKey, IntegrationID, OwnerID & BCNF\\
+    PARTNER\_ROLE & none & (PartnerID, RoleName) & BCNF\\
+    ROLE\_PERMISSION & none & (PartnerID, RoleName, Permission) & BCNF\\
+    OWNER & OwnerID \fd{} OwnerType & OwnerID & BCNF\\
+    VEHICLE & PlateNumber \fd{} all; ChassisNo \fd{} PlateNumber & PlateNumber, ChassisNo & BCNF\\
+    VEHICLE\_DOC & (PlateNumber, DocType) \fd{} DocNumber, IssueDate, ExpiryDate & (PlateNumber, DocType) & BCNF\\
+    OPERATION & (DriverID, CityID, GroupCode) \fd{} PlateNumber, ActivatedAt, OpStatus & (DriverID, CityID, GroupCode) & BCNF\\
+    \bottomrule
+  \end{tabularx}
+  \par\smallskip{\tiny * kept on purpose and guarded by a trigger (slide ``Non-key FDs we keep'').}
+\end{frame}
+
+\begin{frame}{Appendix A: functional dependencies of all relations (2/2)}
+  \scriptsize\setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\linewidth}{@{}P{2.4cm} L P{4.4cm} l@{}}
+    \toprule
+    Relation & Non-trivial FDs (from the A1 rules) & Candidate keys & NF\\
+    \midrule
+    CITY & CityID \fd{} CityName; CityName \fd{} CityID & CityID, CityName & BCNF\\
+    SERVICE & (CityID, GroupCode) \fd{} SvcName, MaxCOD, MaxStops, tariff, RequiredVehicleType, CommissionRate & (CityID, GroupCode) & BCNF\\
+    SPECIAL\_REQUEST & RequestCode \fd{} ReqName, RequestType & RequestCode & BCNF\\
+    SERVICE\_REQUEST & (CityID, GroupCode, RequestCode) \fd{} Price, MaxInput & (CityID, GroupCode, RequestCode) & BCNF\\
+    PROMOTION & PromoCode \fd{} DiscountType, DiscountValue, MaxDiscount, FundedBy, ValidFrom, ValidTo & PromoCode & BCNF\\
+    ORDER & OrderID \fd{} all; \textbf{fees \fd{} TotalFee}; \textbf{CancelledBy \fd{} CancelledByType} & OrderID; DriverID among the active orders & 2NF*\\
+    PATH\_POINT & (OrderID, SeqNo) \fd{} all; TrackingNumber \fd{} (OrderID, SeqNo) & (OrderID, SeqNo), TrackingNumber & BCNF\\
+    ORDER\_ITEM & (OrderID, ItemID) \fd{} Name, Price, Quantity, SeqNo & (OrderID, ItemID) & BCNF\\
+    ORDER\_REQUEST & (OrderID, RequestCode) \fd{} Quantity & (OrderID, RequestCode) & BCNF\\
+    PROOF\_PHOTO & (OrderID, SeqNo, PhotoNo) \fd{} PhotoURL, FileSize & (OrderID, SeqNo, PhotoNo) & BCNF\\
+    TRANSACTION & TxnID \fd{} all; COD rows: (OrderID, SeqNo) \fd{} TxnID; other order rows: (OrderID, TxnType) \fd{} TxnID & TxnID, and two conditional keys (UNIQUE) & BCNF\\
+    \bottomrule
+  \end{tabularx}
+  \par\smallskip{\tiny * kept on purpose and guarded by a CHECK and triggers (slide ``Non-key FDs we keep'').}
+\end{frame}
+
+\begin{frame}{Appendix B: where each A1 constraint is enforced}
+  \scriptsize\setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\linewidth}{@{}l P{6.2cm} L@{}}
+    \toprule
+    A1 & Rule & Enforced by\\
+    \midrule
+    C1 & Route: pick-up + 1..MaxStops drop-offs, contacts & \code{sp\_Order\_Create}; CHECKs on PATH\_POINT\\
+    C2 & COD only on drop-offs; total $\le$ MaxCOD & \code{sp\_Order\_Create}; CHECKs on PATH\_POINT\\
+    C3 & Payment method; the wallet covers a BALANCE order & procedures, \code{\_order\_reprice}; CHECKs\\
+    C4 & Fee formula; fees frozen after accept & CHECK \code{chk\_order\_total\_fee}; §2.2.2 triggers\\
+    C5 & Request offered by the service; quantity $\le$ MaxInput; BOOLEAN = 1 & \code{\_assert\_order\_request}; C5 triggers\\
+    C6 & Status life cycle; schedule $\ge$ 15 min ahead; points marked once & CHECKs; Lifecycle trigger; point and photo triggers\\
+    C7 & Who may cancel; reason; 5 withdrawals \fd{} SYSTEM cancel & \code{sp\_Order\_UpdateLifecycle}; \code{\_assert\_canceller}; CHECKs\\
+    C8 & Driver eligibility & §2.2.1 triggers; \code{uk\_order\_one\_active\_per\_driver}\\
+    C9 & Rating once, after completion; time order; paper alert levels & CHECKs; Lifecycle trigger; \code{fn\_EvaluateFleetCompliance}\\
+    C10 & Partner accounts and hierarchy & CHECKs; C10 triggers\\
+    C11 & Ledger owners and signs; balance $\ge -$CreditLimit; one PAYMENT per order, one COD per drop-off & CHECKs; \code{trg\_Txn\_*}; UNIQUE keys\\
+    C12 & Staff permissions; an owner is a driver or a partner & procedures; C12 triggers\\
+    C13 & Promotion window; percentage $\le$ 100; cap & CHECKs; \code{\_assert\_promo}\\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+\begin{frame}{Appendix C: all 30 triggers}
+  \scriptsize\setlength{\tabcolsep}{4pt}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+    \begin{tabularx}{\linewidth}{@{}P{2cm} L@{}}
+      \toprule
+      Table & Triggers\\
+      \midrule
+      ORDER & \code{BeforeInsert\_DriverEligibility}, \code{BeforeInsert\_Canceller}, \code{BeforeUpdate\_Lifecycle} (PRECEDES the next), \code{BeforeUpdate\_DriverEligibility}\\
+      ORDER\_REQUEST & \code{After\{Insert,Update,Delete\}\_Reprice}\\
+      TRANSACTION & \code{Before\{Insert,Update\}\_Owner}, \code{After\{Insert,Update,Delete\}\_SyncBalance}\\
+      OPERATION & \code{BeforeInsert\_VehicleOwner}, \code{BeforeUpdate\_VehicleChange}, \code{BeforeDelete\_ActiveOrder}\\
+      PATH\_POINT & \code{BeforeUpdate\_MarkOnce}\\
+      PROOF\_PHOTO & \code{BeforeInsert\_Marked}\\
+      \bottomrule
+    \end{tabularx}
+    \column{0.46\textwidth}
+    \begin{tabularx}{\linewidth}{@{}P{2.4cm} L@{}}
+      \toprule
+      Table & Triggers\\
+      \midrule
+      ACCOUNT & \code{BeforeUpdate\_Type}\\
+      CUSTOMER & \code{Before\{Insert,Update\}\_C10}\\
+      DRIVER & \code{Before\{Insert,Update\}\_C12}\\
+      STAFF & \code{BeforeInsert\_Type}\\
+      OWNER & \code{BeforeUpdate\_Type}\\
+      VEHICLE & \code{BeforeUpdate\_Owner}\\
+      PARTNER & \code{Before\{Insert,Update\}\_C10}\\
+      SERVICE\_REQUEST & \code{Before\{Insert,Update\}\_C5}\\
+      SPECIAL\_REQUEST & \code{BeforeUpdate\_C5}\\
+      \bottomrule
+    \end{tabularx}
+  \end{columns}
+  \par\medskip Names follow \code{trg\_<Table>\_<Timing><Event>\_<Rule>}; the rule code is also the prefix of the error message.
+\end{frame}
+
+\begin{frame}{Appendix D: backup screens if the live demo fails (1/2)}
+  \begin{columns}[T]
+    \column{0.5\textwidth}\centering
+    \includegraphics[height=0.78\textheight]{figures/app_c8_error.png}\par
+    {\scriptsize Driver \#9 presses Accept: the C8 trigger refuses (step 7).}
+    \column{0.48\textwidth}\centering
+    \includegraphics[height=0.78\textheight]{figures/app_driver_account.png}\par
+    {\scriptsize Driver \#9's account: expired paper, both §2.4 functions.}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Appendix D: backup screens if the live demo fails (2/2)}
+  \centering
+  \includegraphics[width=0.8\linewidth]{figures/app_drivers.png}\par
+  {\scriptsize Staff view of all drivers: status, verification, wallet, papers and active order (step 20).}
+\end{frame}
+
+\end{document}

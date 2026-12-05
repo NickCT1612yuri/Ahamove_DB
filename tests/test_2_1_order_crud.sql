@@ -95,6 +95,8 @@ CALL _expect_error('edit by another customer',
   CONCAT('CALL sp_Order_UpdateDetails(', @new_id, ', 2, 10, 5, NULL, NULL, NULL)'), 'C10_Owner');
 CALL _expect_error('edit a COMPLETED order',
   'CALL sp_Order_UpdateDetails(105, 1, 9, 5, NULL, NULL, NULL)', 'C6_Lifecycle');
+CALL _expect_error('an ASSIGNING order cannot go back to IDLE with a pick-up time',
+  'CALL sp_Order_UpdateDetails(102, 3, NULL, 5, NULL, ''2030-01-01 10:00:00'', NULL)', 'C6_Schedule');
 
 -- Special requests through the same procedure: LOADING x2 (15,000 each) → RequestFee 30,000;
 -- the §2.2.2 triggers reprice the order and the payment follows.

@@ -1,11 +1,92 @@
 # Câu hỏi vấn đáp có thể gặp
 
-> Tài liệu nội bộ của nhóm (thư mục `docs/` sẽ bị xoá trước khi nộp). Phạm vi cần hiểu: [Explanation.md §6.1](Explanation.md). Kịch bản demo: [Live_script.md](Live_script.md).
+> Tài liệu nội bộ của nhóm (thư mục `docs/` sẽ bị xoá trước khi nộp). Phạm vi cần hiểu: [Explanation.md §6.1](Explanation.md). Kịch bản demo: [Live_script.md](Live_script.md). Kịch bản thuyết trình: [Presentation_script.md](Presentation_script.md). Phân tích FD: [FD_analysis.md](FD_analysis.md).
 
 **Cách dùng:** che đáp án, tự trả lời rồi so lại. Cột **Ai** là người trả lời chính (A–E theo bảng Team assignment), nhưng **ai cũng phải trả lời được**, vì thầy hỏi chéo.
 
 - 🔍: câu có được từ lần review code đóng vai giảng viên. Đây là những chỗ thầy dễ "bắt bẻ" nhất.
 - ⚠️: câu bẫy, hay trả lời sai.
+
+---
+
+## Phần 0: Functional Dependency (thầy nói sẽ hỏi nhiều nhất)
+
+Phân tích đầy đủ từng bảng: [FD_analysis.md](FD_analysis.md). Slide tương ứng: 7–13 và phụ lục A. **Cả 5 người** phải trả lời được phần này; D trả lời chính.
+
+**F1. FD là gì? Cho một ví dụ trong hệ thống.**
+`X → Y` nghĩa là hai bộ bất kỳ trùng nhau trên X thì phải trùng nhau trên Y. FD đến từ **luật nghiệp vụ**, không phải từ dữ liệu đang có. Ví dụ A1 ghi rõ: trong OPERATION, `(DriverID, CityID, GroupCode) → PlateNumber` (với một dịch vụ, mỗi tài xế dùng đúng một xe).
+
+**F2. Bao đóng, siêu khoá, khoá dự tuyển là gì? Tính `{PhoneNumber}⁺` trong ACCOUNT.**
+- `X⁺` là tập mọi thuộc tính suy được từ X bằng các luật Armstrong (phản xạ, tăng trưởng, bắc cầu).
+- Siêu khoá: `X⁺ = R`. Khoá dự tuyển: siêu khoá tối thiểu (bỏ bất kỳ thuộc tính nào thì không còn là siêu khoá).
+- F của ACCOUNT: `AccountID → mọi cột`, `PhoneNumber → AccountID`, `Email → AccountID`.
+- `{PhoneNumber}⁺`: bắt đầu {PhoneNumber}; nhờ `PhoneNumber → AccountID` thêm AccountID; nhờ `AccountID → …` thêm Email, Name, AccountStatus, AccountType. Kết quả = R, nên PhoneNumber là khoá dự tuyển (chỉ 1 thuộc tính nên hiển nhiên tối thiểu).
+- ACCOUNT có 3 khoá dự tuyển: AccountID (chọn làm PK), PhoneNumber, Email (khai báo `UNIQUE`).
+
+**F3. Khoá của OPERATION là gì? Chứng minh nó tối thiểu.**
+F = { `DriverID CityID GroupCode → PlateNumber ActivatedAt OpStatus` }. Bao đóng của {DriverID, CityID, GroupCode} là R. Bỏ DriverID: {CityID, GroupCode}⁺ = chính nó (không FD nào có vế trái nằm gọn trong đó), tương tự khi bỏ CityID hoặc GroupCode. Vậy đây là khoá duy nhất. `PlateNumber → DriverID` **không** đúng vì xe của đối tác có thể nhiều tài xế chạy (trigger `_assert_operation_vehicle_owner` chỉ cấm điều đó với xe **của tài xế**).
+
+**F4. Phân biệt 2NF, 3NF, BCNF.**
+- **2NF:** không thuộc tính không khoá nào phụ thuộc vào **một phần** của khoá.
+- **3NF:** với mọi FD không tầm thường `X → A`, hoặc X là siêu khoá, hoặc A là thuộc tính khoá (prime). Tức là không có phụ thuộc bắc cầu vào khoá qua một thuộc tính không khoá.
+- **BCNF:** với mọi FD không tầm thường `X → A`, X là siêu khoá. BCNF chặt hơn 3NF.
+
+**F5. ⚠️ Bảng ORDER đạt dạng chuẩn nào? Tại sao?**
+**2NF, không đạt 3NF**, và nhóm cố ý để như vậy:
+- `{DistanceFee, StopFee, RequestFee, Discount} → TotalFee`, mà vế trái không phải siêu khoá và TotalFee không phải thuộc tính khoá, nên đây là phụ thuộc bắc cầu `OrderID → phí → TotalFee`.
+- `CancelledBy → CancelledByType` (một tài khoản luôn cùng một loại), cũng là phụ thuộc bắc cầu.
+- Vẫn đạt 2NF vì khoá là một thuộc tính (OrderID), nên không thể có phụ thuộc vào "một phần khoá".
+
+**F6. ⚠️ Vậy sao không chuẩn hoá ORDER lên 3NF/BCNF?**
+- **TotalFee:** muốn đạt 3NF thì phải **bỏ** cột này (tính trong câu truy vấn). Nhưng đề §2.2.2 yêu cầu chọn một **thuộc tính dẫn xuất** và viết trigger tính nó, nên cột phải được lưu. Cái giá là có thể cập nhật lệch; nhóm chặn bằng CHECK `chk_order_total_fee` ngay trong dòng, nên **không thể** xảy ra bất thường cập nhật. Tách thành bảng riêng `(DistanceFee, StopFee, RequestFee, Discount, TotalFee)` thì vô nghĩa: khoá là 4 cột tiền.
+- **CancelledByType:** đơn bị **SYSTEM** huỷ không có tài khoản (`CancelledBy` NULL), nên không suy được loại từ ACCOUNT. Các CHECK một dòng như "STAFF/SYSTEM huỷ thì phải có lý do" cũng cần loại nằm ngay trong dòng. Chặn lệch bằng trigger `_assert_canceller` (đọc ACCOUNT).
+- Nguyên tắc: phi chuẩn hoá **có chủ ý và có canh gác**, không phải sót.
+
+**F7. FD `CancelledBy → CancelledByType` khi CancelledBy là NULL thì sao?**
+FD xét trên các bộ có CancelledBy khác NULL (đơn do khách hoặc nhân viên huỷ). Với SYSTEM, CHECK `chk_order_canceller` buộc: `CancelledBy IS NULL ⇔ (CancelledByType IS NULL OR = 'SYSTEM')`.
+
+**F8. CUSTOMER đạt dạng chuẩn nào?**
+2NF. Có `ParentID → PartnerID` (tài khoản con thuộc cùng đối tác với tài khoản cha, C10), là phụ thuộc bắc cầu. Giữ PartnerID vì tài khoản **gốc** (không có cha) vẫn cần PartnerID, và khoá ngoại ghép `(PartnerID, RoleName) → PARTNER_ROLE` cần PartnerID nằm trong dòng. Trigger C10 bảo đảm tài khoản con có cùng PartnerID với cha.
+
+**F9. ⚠️ Một FD có kiểm tra được bằng CHECK không?**
+Nói chung là **không**: FD so sánh **hai dòng** (hai bộ trùng X thì trùng Y), còn CHECK chỉ thấy **một dòng**. Ngoại lệ: nếu Y là **công thức** của X trong cùng dòng (TotalFee = tổng phí − giảm giá) thì CHECK đủ. FD mà vế trái là khoá thì dùng PRIMARY KEY/UNIQUE. FD còn lại thì dùng trigger.
+
+**F10. TRANSACTION có "khoá có điều kiện" là sao?**
+Ngoài TxnID, luật C11 cho ra:
+- dòng COD: `(OrderID, SeqNo) → TxnID` (mỗi điểm giao nộp COD đúng một lần);
+- dòng PAYMENT/REFUND/COMMISSION/EARNING: `(OrderID, TxnType) → TxnID` (mỗi đơn có tối đa một dòng mỗi loại).
+
+MySQL không có "UNIQUE … WHERE", nên nhóm dùng mẹo NULL: `UNIQUE (OrderID, SeqNo)` (SeqNo chỉ khác NULL ở dòng COD) và `UNIQUE ((CASE WHEN TxnType <> 'COD' THEN OrderID END), TxnType)` (dòng COD và TOPUP cho ra NULL). Hai giá trị NULL không bao giờ trùng nhau trong UNIQUE, nên khoá chỉ áp dụng cho đúng các dòng cần.
+
+**F11. `uk_order_one_active_per_driver` liên quan gì tới FD?**
+Nó làm DriverID thành **khoá của phần đơn đang chạy**: trong các đơn ACCEPTED/IN_PROCESS, `DriverID → OrderID` (mỗi tài xế tối đa một đơn đang chạy, C8). Cùng mẹo NULL như câu F10.
+
+**F12. ⚠️ DistanceFee = BaseFee + PerKmFee × Distance. Vậy `(CityID, GroupCode, Distance) → DistanceFee` có phải FD không? Lưu cả hai có thừa không?**
+**Không phải FD**, vì bảng giá thay đổi theo thời gian: hai đơn cùng dịch vụ, cùng km nhưng tạo ở hai thời điểm có thể khác phí. C4 yêu cầu **đóng băng** phí lúc tạo đơn, nên DistanceFee là **ảnh chụp (snapshot)**, không phải dư thừa. Discount cũng vậy (điều khoản khuyến mãi thay đổi).
+
+**F13. ⚠️ Trong SERVICE, dữ liệu cho thấy GroupCode = BIKE thì RequiredVehicleType = BIKE. Vậy có vi phạm 2NF (phụ thuộc một phần khoá) không?**
+Không, vì đó **không phải luật**: một thành phố có thể chạy gói EXPRESS bằng xe VAN. FD phải là luật nghiệp vụ, không phải "trùng hợp trong dữ liệu mẫu". Nếu đó là luật thật thì phải tách ra bảng `GROUP(GroupCode, RequiredVehicleType)` để đạt 2NF.
+
+**F14. PATH_POINT có mấy khoá dự tuyển?**
+Hai: `(OrderID, SeqNo)` và `TrackingNumber` (mã vận đơn `AH<OrderID>-<SeqNo>`, UNIQUE). TrackingNumber là NULL ở điểm lấy hàng (SeqNo = 0), và UNIQUE cho phép nhiều NULL, nên nó là khoá của các **điểm giao**.
+
+**F15. Balance có phải FD không? Sao lại lưu?**
+Đúng là `AccountID → Balance`, nhưng giá trị bằng `SUM(TRANSACTION.Amount)`, tức là dư thừa **giữa hai bảng** chứ không phải trong một bảng (CUSTOMER vẫn BCNF). Lưu để đọc nhanh và để CHECK `Balance ≥ −CreditLimit` chạy được. Trigger §2.2.2 A luôn tính lại bằng SUM nên không lệch.
+
+**F16. Dùng FD giải thích vì sao `GROUP BY s.CityID, c.CityName, s.GroupCode, s.SvcName` không làm sai số liệu KPI.**
+`CityID → CityName` và `(CityID, GroupCode) → SvcName`, nên thêm CityName, SvcName vào GROUP BY không tách nhóm nào. MySQL (chế độ `ONLY_FULL_GROUP_BY`) cũng dựa vào chính các phụ thuộc này để cho phép cột không gom nhóm.
+
+**F17. Join trong `sp_Order_SearchDetailed` có làm một đơn xuất hiện nhiều lần không? Giải thích bằng FD.**
+Không. Mọi join đi từ khoá ngoại sang **khoá** của bảng kia: `CustomerID → khách`, `(CityID, GroupCode) → dịch vụ`, `CityID → thành phố`, `DriverID → tài khoản`. Mỗi đơn khớp tối đa một dòng ở mỗi bảng, nên kết quả có đúng một dòng mỗi đơn (LEFT JOIN giữ đơn chưa có tài xế).
+
+**F18. Phép tách từ EERD sang bảng có bảo toàn thông tin (lossless) không?**
+Có. Mỗi lần tách (ví dụ ORDER và PATH_POINT) có thuộc tính chung là OrderID, là khoá của ORDER, nên kết nối lại không sinh bộ giả (định lý: `R1 ∩ R2 → R1` hoặc `→ R2` thì tách không mất thông tin). Các FD đều nằm gọn trong một bảng nên cũng được bảo toàn.
+
+**F19. Nếu lưu thêm `CustomerName` trong ORDER thì có vấn đề gì?**
+`CustomerID → CustomerName` là phụ thuộc bắc cầu. Khi khách đổi tên phải sửa mọi đơn (bất thường cập nhật), sửa sót thì dữ liệu mâu thuẫn. Vì vậy tên chỉ nằm ở ACCOUNT và được lấy bằng join (§2.3.1).
+
+**F20. Bỏ AlertLevel có làm thiếu so với A1 không?**
+Không. AlertLevel trong EERD là thuộc tính **dẫn xuất** (nét đứt), và bảng mapping của A1 cũng không có cột này. Nó không phải FD trên dữ liệu đã lưu (phụ thuộc ngày tham chiếu), nên được tính bằng `fn_EvaluateFleetCompliance` (câu 7).
 
 ---
 
@@ -30,8 +111,8 @@ A1 định nghĩa ví là thuộc tính ghép `Wallet(Balance, CreditLimit)` dù
 - **Rời nhau:** trigger §1.1. Khi thêm vào CUSTOMER/DRIVER/STAFF, `AccountType` của tài khoản phải đúng tên bảng; `AccountType` không được đổi. Thử `INSERT INTO CUSTOMER (AccountID) VALUES (6)` (6 là tài xế) sẽ ra `[Account_Type] …`.
 - **Toàn phần** (tài khoản nào cũng phải có dòng ở bảng con): không kiểm tra được lúc INSERT, vì ACCOUNT luôn được thêm trước bảng con. Phần này do quy trình tạo tài khoản bảo đảm. Nói thẳng như vậy.
 
-**7. ⚠️ (C) Cột `VEHICLE_DOC.AlertLevel` toàn NULL, vậy C9 (mức cảnh báo giấy tờ) cài ở đâu?**
-Mức cảnh báo phụ thuộc vào **ngày hôm nay**, nên nếu lưu vào bảng thì sang ngày hôm sau là sai. Vì vậy nó được **tính khi đọc**: `fn_EvaluateFleetCompliance` (ngưỡng <7 / ≤14 / ≤30 ngày, đúng C9) và trang Drivers. Cột được giữ theo lược đồ A1, và CHECK `chk_vehicle_doc_alert` chỉ giới hạn miền giá trị.
+**7. ⚠️ (C) EERD của A1 có thuộc tính dẫn xuất `AlertLevel` ở VEHICLE_DOC, sao bảng không có cột này? C9 (mức cảnh báo giấy tờ) cài ở đâu?**
+Mức cảnh báo phụ thuộc vào **ngày hôm nay**, không phụ thuộc cột nào đã lưu: hôm nay OK, 20 ngày sau thành REMINDER mà không có câu UPDATE nào. Nói theo FD: `(PlateNumber, DocType) → AlertLevel` **không** phải là FD, vì cùng một dòng mà mỗi ngày cho một giá trị khác. Vì vậy cột đã bị **bỏ** (đúng như bảng mapping của A1, vốn cũng không có cột này), và mức cảnh báo được **tính khi đọc**: `fn_EvaluateFleetCompliance(owner, ngày tham chiếu)` (ngưỡng <7 / ≤14 / ≤30 ngày, đúng C9) và trang Drivers.
 
 **8. 🔍 (A) C1 yêu cầu SeqNo liên tiếp từ 0. Nếu INSERT tay vào PATH_POINT số 0, 1, 5 thì sao?**
 CHECK chặn được `SeqNo ≥ 0`, mã vận đơn chỉ có ở điểm giao, COD chỉ có ở điểm giao. Còn **tính liên tiếp** do `sp_Order_Create` bảo đảm: SeqNo sinh bằng `JSON_TABLE … FOR ORDINALITY`, và app chỉ ghi qua procedure này. INSERT tay thì không bị chặn. Đây là đơn giản hoá có chủ ý, vì trigger cho quy tắc này phải kiểm tra lại cả lộ trình sau mỗi dòng.
@@ -173,7 +254,7 @@ Trong LIKE, `%` và `_` là ký tự đại diện. Người dùng gõ `_` sẽ 
 WHERE lọc **từng đơn** trước khi gom nhóm (đơn COMPLETED, trong kỳ, đúng thành phố). HAVING lọc **từng nhóm dịch vụ** sau khi gom (số đơn ≥ min, doanh thu ≥ min). "Số đơn" chỉ có sau `GROUP BY`, nên điều kiện đó phải nằm ở HAVING.
 
 **41. ⚠️ (E) LEFT JOIN TRANSACTION (hoa hồng) có làm `SUM(TotalFee)` bị đếm trùng không?**
-Không. Mỗi đơn hoàn thành có **tối đa một** dòng COMMISSION (do procedure COMPLETE_ORDER ghi), nên mỗi đơn vẫn chỉ là một dòng sau join. Dùng LEFT JOIN vì đơn có hoa hồng bằng 0 thì không có dòng COMMISSION nào.
+Không. Mỗi đơn có **tối đa một** dòng COMMISSION, và điều này được **DB bảo đảm** bằng khoá `UNIQUE uk_txn_order_type ((CASE WHEN TxnType <> 'COD' THEN OrderID END), TxnType)`. Nói theo FD: `(OrderID, 'COMMISSION') → TxnID`, nên join theo cặp đó ra tối đa một dòng cho mỗi đơn. Dùng LEFT JOIN vì đơn có hoa hồng bằng 0 thì không có dòng COMMISSION nào.
 
 **42. (D, E) Hai procedure có bị phạt "logic gần giống nhau" không?**
 Không. Một cái là danh sách chi tiết có lọc và sắp xếp, cái kia là thống kê gom nhóm có HAVING; bảng, mục đích và màn hình đều khác nhau.
@@ -228,14 +309,19 @@ Trang danh sách truyền SĐT của chính khách vào tham số lọc của `s
 | `UPDATE \`ORDER\` SET Weight=6 WHERE OrderID=105` (đơn đã xong) | trigger §1.1 C6 |
 | `INSERT INTO TRANSACTION … ('EARNING', 1000, NOW(), 1, 105)` | trigger §1.1 C11 |
 | `UPDATE DRIVER SET VerifiedBy=12, VerifiedAt=NOW() WHERE AccountID=8` | trigger §1.1 C12 |
+| `UPDATE SERVICE_REQUEST SET MaxInput=3 WHERE RequestCode='EXPRESS' …` | trigger §1.1 C5 (yêu cầu có/không thì MaxInput = 1) |
+| `UPDATE \`ORDER\` SET Status='COMPLETED', … WHERE OrderID=102` (đang ASSIGNING) | trigger `trg_Order_BeforeUpdate_Lifecycle` (C6) |
+| `UPDATE PATH_POINT SET PointStatus='FAILED' WHERE OrderID=105 AND SeqNo=1` | trigger `trg_PathPoint_BeforeUpdate_MarkOnce` (C6) |
+| `INSERT INTO TRANSACTION … ('PAYMENT', -1000, NOW(), 1, 105)` (đơn đã có PAYMENT) | `UNIQUE uk_txn_order_type` (lỗi `Duplicate entry`) |
 
 Tất cả nằm sẵn trong `tests/`, chạy `./tests/run_all.sh` là thấy PASS.
 
 **53. Ràng buộc nào của A1 *chưa* được DB tự bảo đảm? (Trả lời thật, đừng chối.)**
 - SeqNo liên tiếp khi INSERT tay (câu 8);
 - "toàn phần" của phân loại tài khoản (câu 6);
-- tự chuyển IDLE→ASSIGNING và tự huỷ khi quá hạn (câu 9, cần EVENT);
-- điểm giao chỉ đổi trạng thái một lần, và ảnh xác nhận chỉ gắn vào điểm đã đánh dấu (C6), hiện do procedure làm đúng thứ tự chứ chưa có trigger.
+- tự chuyển IDLE→ASSIGNING và tự huỷ khi quá hạn (câu 9, cần EVENT).
+
+(Điểm giao chỉ đổi trạng thái một lần và ảnh chỉ gắn vào điểm đã đánh dấu **đã có trigger** từ lần rà soát cuối: `trg_PathPoint_BeforeUpdate_MarkOnce`, `trg_ProofPhoto_BeforeInsert_Marked`.)
 
 Mọi luồng của app đều đi qua procedure nên các quy tắc này vẫn được giữ trong thực tế.
 

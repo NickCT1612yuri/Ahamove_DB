@@ -34,7 +34,7 @@ def create_app() -> Flask:
 
     @app.template_filter("vnd")
     def vnd(value) -> str:
-        return "—" if value is None else f"{int(value):,} ₫"
+        return "—" if value is None else f"{int(value):,} ₫"  # no-break space keeps "₫" on the line
 
     @app.context_processor
     def globals_for_templates():

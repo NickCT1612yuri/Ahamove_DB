@@ -35,3 +35,12 @@ Thumbs.db
 .vscode/
 *.swp
 *~
+
+# LaTeX build files (presentation/)
+*.aux
+*.nav
+*.out
+*.snm
+*.toc
+*.vrb
+*.synctex.gz

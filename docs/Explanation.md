@@ -1,6 +1,6 @@
 # Giải thích A2: code đã làm gì cho từng yêu cầu của đề
 
-> Tài liệu nội bộ của nhóm (thư mục `docs/` sẽ bị xoá trước khi nộp). Kịch bản demo: [Live_script.md](Live_script.md).
+> Tài liệu nội bộ của nhóm (thư mục `docs/` sẽ bị xoá trước khi nộp). Kịch bản demo: [Live_script.md](Live_script.md) · Thuyết trình: [Presentation_script.md](Presentation_script.md) · FD: [FD_analysis.md](FD_analysis.md).
 
 Tài liệu này đi theo đúng thứ tự các mục của đề A2 (1.1 → 3.3). Ở mỗi mục có:
 
@@ -22,6 +22,7 @@ sql/03_programmability.sql §2    procedure, trigger, function
 sql/reset_demo.sh                tạo lại DB từ 3 file trên
 tests/*.sql + run_all.sh         kịch bản kiểm thử, in PASS/FAIL
 app/                       §3    web Flask gọi các procedure/function
+presentation/                    slide thuyết trình (Beamer, nộp kèm)
 ```
 
 **Ý nghĩa các nhóm ràng buộc C1–C13 (từ A1), dùng làm mã lỗi:**
@@ -71,6 +72,10 @@ Thủ tục phụ `_raise(msg)` cho phép ghép thông điệp động. MySQL ch
 3. **UNIQUE:**
    - Thông tin định danh: số điện thoại, email, CCCD tài xế, số khung xe, mã vận đơn (`TrackingNumber`), API key của đối tác.
    - `uk_order_one_active_per_driver` (functional index): mỗi tài xế chỉ có tối đa 1 đơn đang hoạt động. Đây là "chốt chặn cuối" khi hai thao tác giao đơn chạy song song.
+   - `uk_txn_cod_point (OrderID, SeqNo)` và `uk_txn_order_type ((CASE WHEN TxnType <> 'COD' THEN OrderID END), TxnType)`: mỗi điểm giao nộp COD đúng một lần; mỗi đơn có tối đa một PAYMENT / REFUND / COMMISSION / EARNING (C11). Đây là các **khoá có điều kiện** suy ra từ FD (xem [FD_analysis.md](FD_analysis.md) §3.4). Mẹo: UNIQUE cho phép nhiều NULL, nên các dòng không thuộc điều kiện (TOPUP, COD) cho ra NULL và không bao giờ trùng.
+   - Mọi khoá dự tuyển ngoài khoá chính đều có UNIQUE. Phân tích FD đầy đủ của 23 bảng (khoá, dạng chuẩn, FD giữ có chủ ý): [FD_analysis.md](FD_analysis.md).
+
+   **Thuộc tính dẫn xuất của EERD:** `ORDER.TotalFee` và `DRIVER.AvgRating` được lưu và tính bằng procedure/trigger. `VEHICLE_DOC.AlertLevel` **không** lưu (đúng như bảng mapping của A1): nó phụ thuộc ngày hôm nay chứ không phụ thuộc cột nào, nên được tính khi đọc bằng `fn_EvaluateFleetCompliance`.
 
 4. **CHECK cho mọi quy tắc chỉ cần đọc 1 dòng.** Một số CHECK tiêu biểu:
 
@@ -109,7 +114,10 @@ Thủ tục phụ `_raise(msg)` cho phép ghép thông điệp động. MySQL ch
    | C12 người xác minh tài xế phải có quyền `VERIFY_DRIVER` | `trg_Driver_Before*_C12` | Gán `VerifiedBy` là nhân viên không có quyền |
    | C12 OWNER là đúng một tài xế **hoặc** một đối tác; xe không đổi chủ | `trg_Driver_*`, `trg_Partner_*`, `trg_Owner_BeforeUpdate_Type`, `trg_Vehicle_BeforeUpdate_Owner` | Gán OwnerID sai loại; đổi `OwnerType`; đổi chủ xe |
    | C11 PAYMENT/REFUND thuộc khách của đơn; EARNING/COMMISSION/COD thuộc tài xế của đơn; COD khớp điểm giao SUCCESS và đúng số tiền | `trg_Txn_Before*_Owner` | Ghi giao dịch cho sai người hoặc sai số tiền COD |
-   | C6 đơn COMPLETED/CANCELLED là lịch sử, chỉ được thêm đánh giá một lần | `trg_Order_BeforeUpdate_Closed` (chạy trước trigger C8 nhờ `PRECEDES`) | Sửa bất kỳ cột nào của đơn đã kết thúc; đánh giá lần hai |
+   | C6 vòng đời: chỉ đi IDLE→ASSIGNING/ACCEPTED, ASSIGNING→ACCEPTED, ACCEPTED→ASSIGNING/IN_PROCESS, IN_PROCESS→COMPLETED, hoặc → CANCELLED; COMPLETED cần mọi điểm giao đã đánh dấu; đơn COMPLETED/CANCELLED là lịch sử, chỉ được đánh giá **một lần** (C9) | `trg_Order_BeforeUpdate_Lifecycle` (chạy trước trigger C8 nhờ `PRECEDES`) | Nhảy trạng thái sai; sửa đơn đã kết thúc; đánh giá lần hai |
+   | C6 điểm giao chỉ đánh dấu một lần; ảnh xác nhận chỉ gắn vào điểm đã đánh dấu | `trg_PathPoint_BeforeUpdate_MarkOnce`, `trg_ProofPhoto_BeforeInsert_Marked` | Đổi SUCCESS thành FAILED; thêm ảnh cho điểm còn PENDING |
+   | C7 người huỷ: `CancelledBy` phải là tài khoản đúng loại `CancelledByType`; khách chỉ huỷ đơn của mình; nhân viên cần quyền CANCEL_ORDER | `trg_Order_BeforeInsert_Canceller` + `trg_Order_BeforeUpdate_Lifecycle` (gọi `_assert_canceller`) | Ghi người huỷ sai loại hoặc không có quyền |
+   | C5 yêu cầu loại có/không (BOOLEAN) thì MaxInput = 1 | `trg_ServiceRequest_Before{Insert,Update}_C5`, `trg_SpecialRequest_BeforeUpdate_C5` | Cho EXPRESS tối đa 3; đổi LOADING thành BOOLEAN khi đang có MaxInput 5 |
 
    Phần "toàn phần" (mọi ACCOUNT phải có dòng ở bảng con) không kiểm tra được lúc INSERT, vì ACCOUNT luôn được thêm trước bảng con. Phần này do quy trình tạo tài khoản bảo đảm.
 
@@ -628,6 +636,8 @@ Mỗi người chịu trách nhiệm phần của mình trong bảng **Team assi
 
 Cộng thêm **phần 1**: vì sao chỗ này dùng CHECK, chỗ kia dùng trigger (CHECK chỉ thấy một dòng, cần đọc bảng khác thì phải dùng trigger), và dữ liệu mẫu "có nghĩa" ở chỗ nào.
 
+**Functional Dependency (thầy nói sẽ hỏi nhiều nhất, ai cũng phải trả lời được):** tìm khoá bằng bao đóng, phân biệt 2NF/3NF/BCNF, vì sao ORDER và CUSTOMER chỉ đạt 2NF mà vẫn giữ, khoá có điều kiện của TRANSACTION, vì sao AlertLevel không lưu. Đọc [FD_analysis.md](FD_analysis.md) và tự trả lời phần 0 (F1–F20) của [Question.md](Question.md).
+
 **Mức 3: app (chỉ cần biết dùng).**
 - **Cần:** tự đăng nhập và làm được các bước demo của mình; biết màn hình nào gọi procedure/function nào (chân trang in sẵn câu `CALL`); nói được rằng mọi thêm/sửa/xoá đều đi qua procedure §2.1 và lỗi trên giao diện là nguyên văn `SIGNAL` từ MySQL.
 - **Không cần:** Flask, route, template, session, Bootstrap.
@@ -641,7 +651,8 @@ Cộng thêm **phần 1**: vì sao chỗ này dùng CHECK, chỗ kia dùng trigg
 - [ ] `./tests/run_all.sh` báo PASS trên DB vừa reset.
 - [ ] Giải thích được phần mình làm: quy tắc nào, câu lệnh DML nào có thể vi phạm, lỗi trả về là gì.
 - [ ] Giải thích được ít nhất một phần của người khác (giảng viên hỏi chéo).
-- [ ] Trả lời được các câu trong [Question.md](Question.md) mà không cần nhìn đáp án.
+- [ ] Trả lời được các câu trong [Question.md](Question.md) mà không cần nhìn đáp án, **đặc biệt phần 0 (FD)**.
+- [ ] Nắm lời nói và thời gian của mình trong [Presentation_script.md](Presentation_script.md); tự chạy được khối demo của mình trong [Live_script.md](Live_script.md).
 
 ### 6.3 Quy ước làm việc
 

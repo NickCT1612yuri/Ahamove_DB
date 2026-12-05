@@ -8,7 +8,8 @@
 --   §2.3    sp_Order_SearchDetailed, sp_Service_RevenueAndDriverKPI
 --   §2.4    fn_CalculateDriverNetSettlement, fn_EvaluateFleetCompliance
 --   §1.1    A1 rules across tables: C10 partner hierarchy, disjoint ACCOUNT
---           subclasses, C12 owners/verifier, C11 ledger owner, C6 closed orders
+--           subclasses, C12 owners/verifier, C11 ledger owner, C5 catalogue,
+--           C6/C7 order life cycle, path points and proof photos
 --   Extra   _geocode + fn_EstimateRouteKm (route distance), sp_Wallet_TopUp,
 --           sp_Driver_SetWorkStatus (My account screen)
 --
@@ -350,7 +351,8 @@ END $$
 -- -----------------------------------------------------------------------------
 -- UPDATE (details). The placing customer may change distance, weight, promotion,
 -- schedule and special requests while no driver has accepted the order
--- (IDLE / ASSIGNING). p_Distance NULL keeps the route's distance; p_Requests is
+-- (IDLE / ASSIGNING); only an IDLE order may change or drop its pick-up time
+-- (C6: the status never moves back). p_Distance NULL keeps the route's distance; p_Requests is
 -- NULL (keep) or a JSON array [{"code","qty"}, ...] where qty 0 removes a request.
 -- Request rows fire the §2.2.2 triggers (C5 check + reprice); _order_reprice then
 -- settles Discount/TotalFee and the BALANCE payment (C3, C4, C5, C6, C10, C13).
@@ -406,6 +408,10 @@ BEGIN
   END IF;
   IF p_Weight IS NULL OR p_Weight <= 0 THEN
     CALL _raise('[Order_Input] Weight must be greater than 0 kg.');
+  END IF;
+  IF v_status = 'ASSIGNING' AND p_ScheduledAt IS NOT NULL THEN
+    CALL _raise(CONCAT('[C6_Schedule] Order #', p_OrderID, ' is already ASSIGNING; only an IDLE order has a ',
+                       'pick-up time to change.'));
   END IF;
   -- only a new pick-up time must be 15 minutes ahead; keeping the old one is fine
   IF p_ScheduledAt IS NOT NULL AND NOT (p_ScheduledAt <=> v_scheduled)
@@ -1573,12 +1579,88 @@ BEGIN
 END $$
 
 -- -----------------------------------------------------------------------------
--- C6: a COMPLETED or CANCELLED order is history; only the customer's rating may
--- still be added, once (C9). Runs before the C8 trigger so the reason is clear.
+-- C5 catalogue: a BOOLEAN special request is offered with MaxInput = 1, so its
+-- quantity on an order is always 1 (RequestType lives in SPECIAL_REQUEST).
+-- Owner: B Lê Minh Nhật
+-- -----------------------------------------------------------------------------
+DROP PROCEDURE IF EXISTS _assert_request_max $$
+CREATE PROCEDURE _assert_request_max(IN p_RequestCode VARCHAR(30), IN p_MaxInput INT)
+BEGIN
+  IF p_MaxInput <> 1 AND EXISTS (SELECT 1 FROM SPECIAL_REQUEST
+                                  WHERE RequestCode = p_RequestCode AND RequestType = 'BOOLEAN') THEN
+    CALL _raise(CONCAT('[C5_Request] ', p_RequestCode, ' is a yes/no request; its MaxInput must be 1.'));
+  END IF;
+END $$
+
+DROP TRIGGER IF EXISTS trg_ServiceRequest_BeforeInsert_C5 $$
+CREATE TRIGGER trg_ServiceRequest_BeforeInsert_C5
+BEFORE INSERT ON SERVICE_REQUEST
+FOR EACH ROW
+BEGIN
+  CALL _assert_request_max(NEW.RequestCode, NEW.MaxInput);
+END $$
+
+DROP TRIGGER IF EXISTS trg_ServiceRequest_BeforeUpdate_C5 $$
+CREATE TRIGGER trg_ServiceRequest_BeforeUpdate_C5
+BEFORE UPDATE ON SERVICE_REQUEST
+FOR EACH ROW
+BEGIN
+  CALL _assert_request_max(NEW.RequestCode, NEW.MaxInput);
+END $$
+
+DROP TRIGGER IF EXISTS trg_SpecialRequest_BeforeUpdate_C5 $$
+CREATE TRIGGER trg_SpecialRequest_BeforeUpdate_C5
+BEFORE UPDATE ON SPECIAL_REQUEST
+FOR EACH ROW
+BEGIN
+  IF NEW.RequestType = 'BOOLEAN' AND EXISTS (SELECT 1 FROM SERVICE_REQUEST
+                                              WHERE RequestCode = OLD.RequestCode AND MaxInput <> 1) THEN
+    CALL _raise(CONCAT('[C5_Request] ', OLD.RequestCode, ' is offered with MaxInput > 1, so it cannot become BOOLEAN.'));
+  END IF;
+END $$
+
+-- -----------------------------------------------------------------------------
+-- C6 / C7 life cycle of an ORDER row, whatever statement changes it:
+--   * the status only moves along IDLE → ASSIGNING → ACCEPTED → IN_PROCESS →
+--     COMPLETED (a withdrawal sends ACCEPTED back to ASSIGNING) or ends CANCELLED;
+--   * COMPLETED needs every drop-off marked; a closed order is history, only the
+--     customer's rating may still be added, once (C9);
+--   * CancelledBy determines CancelledByType (an FD the row repeats so that a
+--     SYSTEM cancel needs no account): a CUSTOMER canceller placed the order, a
+--     STAFF canceller holds CANCEL_ORDER (C12).
+-- Path points are marked once, and proof photos go only to marked drop-offs.
 -- Owner: A Võ Minh Trí
 -- -----------------------------------------------------------------------------
-DROP TRIGGER IF EXISTS trg_Order_BeforeUpdate_Closed $$
-CREATE TRIGGER trg_Order_BeforeUpdate_Closed
+DROP PROCEDURE IF EXISTS _assert_canceller $$
+CREATE PROCEDURE _assert_canceller(IN p_OrderID INT, IN p_CustomerID INT,
+                                   IN p_CancelledBy INT, IN p_Type VARCHAR(20))
+BEGIN
+  IF p_CancelledBy IS NOT NULL THEN
+    IF NOT EXISTS (SELECT 1 FROM ACCOUNT WHERE AccountID = p_CancelledBy AND AccountType = p_Type) THEN
+      CALL _raise(CONCAT('[C7_Cancel] Order #', IFNULL(p_OrderID, '?'), ': account #', p_CancelledBy,
+                         ' is not a ', IFNULL(p_Type, 'NULL'), ', so CancelledByType does not match.'));
+    END IF;
+    IF p_Type = 'CUSTOMER' AND p_CancelledBy <> p_CustomerID THEN
+      CALL _raise(CONCAT('[C7_Cancel] Order #', IFNULL(p_OrderID, '?'), ' can only be cancelled by its own customer #',
+                         p_CustomerID, '.'));
+    END IF;
+    IF p_Type = 'STAFF' AND NOT EXISTS (SELECT 1 FROM STAFF_PERMISSION
+                                         WHERE StaffID = p_CancelledBy AND Permission = 'CANCEL_ORDER') THEN
+      CALL _raise(CONCAT('[C12_Permission] Staff #', p_CancelledBy, ' lacks the CANCEL_ORDER permission.'));
+    END IF;
+  END IF;
+END $$
+
+DROP TRIGGER IF EXISTS trg_Order_BeforeInsert_Canceller $$
+CREATE TRIGGER trg_Order_BeforeInsert_Canceller
+BEFORE INSERT ON `ORDER`
+FOR EACH ROW
+BEGIN
+  CALL _assert_canceller(NEW.OrderID, NEW.CustomerID, NEW.CancelledBy, NEW.CancelledByType);
+END $$
+
+DROP TRIGGER IF EXISTS trg_Order_BeforeUpdate_Lifecycle $$
+CREATE TRIGGER trg_Order_BeforeUpdate_Lifecycle
 BEFORE UPDATE ON `ORDER`
 FOR EACH ROW PRECEDES trg_Order_BeforeUpdate_DriverEligibility
 BEGIN
@@ -1600,6 +1682,45 @@ BEGIN
        AND NOT ((NEW.RatingStars, NEW.RatingComment) <=> (OLD.RatingStars, OLD.RatingComment)) THEN
       CALL _raise(CONCAT('[C9_Rating] Order #', OLD.OrderID, ' was already rated ', OLD.RatingStars, ' stars.'));
     END IF;
+  ELSEIF NEW.Status <> OLD.Status THEN
+    IF NOT ((OLD.Status, NEW.Status) IN (('IDLE', 'ASSIGNING'), ('IDLE', 'ACCEPTED'), ('ASSIGNING', 'ACCEPTED'),
+                                         ('ACCEPTED', 'ASSIGNING'), ('ACCEPTED', 'IN_PROCESS'),
+                                         ('IN_PROCESS', 'COMPLETED'))
+            OR NEW.Status = 'CANCELLED') THEN
+      CALL _raise(CONCAT('[C6_Lifecycle] Order #', OLD.OrderID, ' cannot go from ', OLD.Status,
+                         ' to ', NEW.Status, '.'));
+    END IF;
+    IF NEW.Status = 'COMPLETED' AND EXISTS (SELECT 1 FROM PATH_POINT WHERE OrderID = OLD.OrderID
+                                              AND SeqNo > 0 AND PointStatus = 'PENDING') THEN
+      CALL _raise(CONCAT('[C6_Lifecycle] Order #', OLD.OrderID,
+                         ' still has PENDING drop-offs; mark each SUCCESS or FAILED first.'));
+    END IF;
+  END IF;
+  IF NOT ((NEW.CancelledBy, NEW.CancelledByType) <=> (OLD.CancelledBy, OLD.CancelledByType)) THEN
+    CALL _assert_canceller(NEW.OrderID, NEW.CustomerID, NEW.CancelledBy, NEW.CancelledByType);
+  END IF;
+END $$
+
+DROP TRIGGER IF EXISTS trg_PathPoint_BeforeUpdate_MarkOnce $$
+CREATE TRIGGER trg_PathPoint_BeforeUpdate_MarkOnce
+BEFORE UPDATE ON PATH_POINT
+FOR EACH ROW
+BEGIN
+  IF OLD.PointStatus <> 'PENDING' AND NEW.PointStatus <> OLD.PointStatus THEN
+    CALL _raise(CONCAT('[C6_Point] Point ', OLD.OrderID, '/', OLD.SeqNo, ' is already ', OLD.PointStatus,
+                       '; a point is marked once.'));
+  END IF;
+END $$
+
+DROP TRIGGER IF EXISTS trg_ProofPhoto_BeforeInsert_Marked $$
+CREATE TRIGGER trg_ProofPhoto_BeforeInsert_Marked
+BEFORE INSERT ON PROOF_PHOTO
+FOR EACH ROW
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM PATH_POINT WHERE OrderID = NEW.OrderID AND SeqNo = NEW.SeqNo
+                    AND PointStatus <> 'PENDING') THEN
+    CALL _raise(CONCAT('[C6_Photo] Point ', NEW.OrderID, '/', NEW.SeqNo,
+                       ' is not marked yet; proof photos follow the delivery.'));
   END IF;
 END $$
 

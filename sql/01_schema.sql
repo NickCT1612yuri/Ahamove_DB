@@ -274,7 +274,8 @@ CREATE TABLE VEHICLE_DOC (
   DocNumber   VARCHAR(60)  NOT NULL,
   IssueDate   DATE         NOT NULL,
   ExpiryDate  DATE         NOT NULL,
-  AlertLevel  VARCHAR(15)  NULL,
+  -- AlertLevel (A1 derived attribute) depends on today's date, not on stored
+  -- columns, so it is computed when read (fn_EvaluateFleetCompliance), not stored.
   PRIMARY KEY (PlateNumber, DocType),
   CONSTRAINT fk_vehicle_doc_vehicle
     FOREIGN KEY (PlateNumber) REFERENCES VEHICLE (PlateNumber)
@@ -282,9 +283,7 @@ CREATE TABLE VEHICLE_DOC (
   CONSTRAINT chk_vehicle_doc_type
     CHECK (DocType IN ('REGISTRATION', 'INSPECTION', 'INSURANCE', 'TRANSPORT_BADGE')),
   CONSTRAINT chk_vehicle_doc_dates
-    CHECK (IssueDate < ExpiryDate),
-  CONSTRAINT chk_vehicle_doc_alert
-    CHECK (AlertLevel IS NULL OR AlertLevel IN ('OK', 'REMINDER', 'ALARM', 'URGENT'))
+    CHECK (IssueDate < ExpiryDate)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE SERVICE (
@@ -565,7 +564,12 @@ CREATE TABLE TRANSACTION (
     CHECK ((TxnType = 'TOPUP') = (OrderID IS NULL)),
   CONSTRAINT chk_txn_cod_point
     CHECK ((TxnType = 'COD') = (SeqNo IS NOT NULL) AND (SeqNo IS NULL OR SeqNo > 0)),
-  KEY idx_txn_account_created (AccountID, CreatedAt)
+  KEY idx_txn_account_created (AccountID, CreatedAt),
+  -- C11 keys: a drop-off is settled by at most one COD row, and an order has at
+  -- most one PAYMENT / REFUND / COMMISSION / EARNING. NULLs never collide, so the
+  -- first key only binds COD rows and the second skips TOPUP and COD.
+  UNIQUE KEY uk_txn_cod_point (OrderID, SeqNo),
+  UNIQUE KEY uk_txn_order_type ((CASE WHEN TxnType <> 'COD' THEN OrderID END), TxnType)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 SET FOREIGN_KEY_CHECKS = 1;
