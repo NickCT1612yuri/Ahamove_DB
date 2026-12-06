@@ -250,13 +250,14 @@ Procedure trả về `OrderID, Status, TotalFee` để giao diện hiển thị.
 
 #### b) SỬA: hai procedure
 
-`sp_Order_UpdateDetails(order, actor, distance, weight, promo, scheduledAt, requests)` sửa thông tin đơn **và yêu cầu đặc biệt**:
+`sp_Order_UpdateDetails(order, actor, weight, promo, scheduledAt, requests)` sửa thông tin đơn **và yêu cầu đặc biệt**:
 
 - Chỉ khách hàng đặt đơn mới được sửa (C10).
 - Chỉ sửa được khi đơn còn IDLE/ASSIGNING, tức chưa có tài xế nhận (C6).
-- Kiểm tra lại kg, giờ hẹn và khuyến mãi; km để `NULL` thì giữ quãng đường cũ (lộ trình không đổi). Khuyến mãi được xét theo ngày tạo đơn, không theo ngày sửa.
+- Kiểm tra lại kg, giờ hẹn và khuyến mãi. Khuyến mãi được xét theo ngày tạo đơn, không theo ngày sửa.
+- **Không sửa lộ trình và quãng đường:** km do MySQL ước tính từ địa chỉ lúc tạo đơn và phí quãng đường bị đóng băng (C4). Muốn đổi điểm lấy/giao thì huỷ đơn (miễn phí khi chưa có tài xế) rồi đặt lại. Lý do không cho sửa: đổi lộ trình kéo theo C1 (số điểm, SeqNo liên tiếp), C2 (COD), C3 (CASH_BY_RECIPIENT chỉ 1 điểm giao), tính lại km/phí/ví, và các bảng `ORDER_ITEM`, `TRANSACTION` (COD) trỏ vào `(OrderID, SeqNo)`.
 - `requests` là `NULL` (giữ nguyên) hoặc JSON `[{"code":"LOADING","qty":2}, ...]`, `qty = 0` nghĩa là bỏ yêu cầu. Thủ tục kiểm tra mã có tồn tại và số lượng là số nguyên ≥ 0, xoá các yêu cầu bị bỏ trước rồi mới thêm/sửa (`INSERT … ON DUPLICATE KEY UPDATE`). Mỗi dòng `ORDER_REQUEST` thay đổi sẽ kích hoạt trigger §2.2.2 để kiểm tra C5 và tính lại phí. Gộp vào đây để **mọi thay đổi trên đơn từ app đều đi qua procedure §2.1**, đúng yêu cầu chung của đề.
-- Tính lại `DistanceFee`, rồi gọi `_order_reprice` để tính lại giảm giá, tổng tiền, và chỉnh giao dịch PAYMENT. Nếu tổng tiền tăng, ví được kiểm tra trước.
+- Giữ nguyên `DistanceFee`, rồi gọi `_order_reprice` để tính lại giảm giá, tổng tiền, và chỉnh giao dịch PAYMENT. Nếu tổng tiền tăng, ví được kiểm tra trước.
 
 `sp_Order_UpdateLifecycle(order, action, actor, reason, stars, comment)` là máy trạng thái của đơn:
 
@@ -356,11 +357,11 @@ ORDER_REQUEST thay đổi
 
 A không bao giờ đọc một `TotalFee` cũ, đúng như đề yêu cầu "do not assume that the order total is already available".
 
-**Ví dụ số liệu (demo bước 4):**
+**Ví dụ số liệu (demo bước 17):**
 
-- Đơn #110 ban đầu có tổng 50.500 ₫.
-- Thêm `LOADING × 2` (15.000 ₫ mỗi đơn vị) → `RequestFee` = 30.000, `TotalFee` = 80.500.
-- PAYMENT đổi thành −80.500 → ví khách giảm thêm 30.000.
+- Đơn #111 của khách #2 ban đầu có tổng 86.500 ₫, ví còn 43.500.
+- Thêm `LOADING × 2` (15.000 ₫ mỗi đơn vị) → `RequestFee` = 30.000, `TotalFee` = 116.500.
+- PAYMENT đổi thành −116.500 → ví khách giảm thêm 30.000, còn 13.500.
 
 **Cách demo:** chạy `tests/test_2_2_2_derived_fee.sql`, hoặc trên trang chi tiết đơn: đổi số lượng yêu cầu đặc biệt trong *Edit details* rồi xem thẻ phí và sổ giao dịch thay đổi.
 
@@ -570,11 +571,10 @@ Kết quả bắt đầu bằng `[` (chuỗi lỗi do function trả về) thì 
     - Hồ sơ: CCCD, đã xác minh (bởi ai, lúc nào), điểm đánh giá, ví.
     - Nút **Go ONLINE / OFFLINE**.
     - Bảng **dịch vụ + xe** (OPERATION → VEHICLE → OWNER).
-    - Bảng **giấy tờ xe** kèm số ngày còn lại và mức OK / REMINDER / ALARM / URGENT / EXPIRED (cùng ngưỡng với C9).
-    - Thông báo **"Ready to accept orders"** hoặc **"Cannot accept new orders now: …"**, liệt kê đúng các điều kiện mà trigger C8 sẽ kiểm tra (trigger vẫn là nơi quyết định cuối cùng).
-    - Quyết toán năm nay (`fn_CalculateDriverNetSettlement`) và điểm đội xe nếu tài xế tự có xe (`fn_EvaluateFleetCompliance`).
+    - Bảng **giấy tờ xe** kèm ngày hết hạn và số ngày còn lại (giấy đã hết hạn tô đỏ).
+    - Không có ô "có nhận đơn được không": điều đó chỉ do trigger C8 quyết định, app không viết lại logic C8. Không hiện lại quyết toán/điểm đội xe: hai function §2.4 chỉ nằm ở Analytics. Không xếp mức REMINDER/ALARM/URGENT bằng Python: việc đó thuộc `fn_EvaluateFleetCompliance`.
   - **Staff:** chức vụ và danh sách quyền.
-- **Drivers** (chỉ STAFF): bảng mọi tài xế gồm trạng thái, đã xác minh chưa, điểm, ví, dịch vụ đang chạy, **giấy tờ sắp hết hạn nhất** và đơn đang giữ. Bấm vào một dòng thì mở hồ sơ giống trang My account của tài xế. Tên tài xế trong trang chi tiết đơn cũng là link tới hồ sơ.
+- **Drivers** (chỉ STAFF): bảng mọi tài xế gồm trạng thái, đã xác minh chưa, điểm, ví, dịch vụ đang chạy, **giấy tờ sắp hết hạn nhất** (số ngày còn lại, hoặc "expired") và đơn đang giữ. Bấm vào một dòng thì mở hồ sơ giống trang My account của tài xế. Tên tài xế trong trang chi tiết đơn cũng là link tới hồ sơ.
 - Các màn hình này chỉ đọc bằng SELECT. Hai thao tác ghi (nạp ví, đổi trạng thái) đều đi qua stored procedure.
 
 

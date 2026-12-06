@@ -1,0 +1,39 @@
+% Presenter deck: presentation/slides.tex plus, on each topic slide, a bar with
+% the code to open and the demo to run, and the backup appendices D (code) and
+% E (screens). Internal: lives in docs/, never submitted.
+% Build (from A2/presentation, twice):
+%   xelatex -output-directory=../docs/presenter ../docs/presenter/slides_presenter.tex
+\AddToHook{class/beamer/after}{\RequirePackage{listings}}
+\makeatletter
+\PassOptionsToClass{t}{beamer}   % top-aligned frames leave the bottom free for the bar
+\AtBeginDocument{%
+\lstdefinestyle{sql}{language=SQL, basicstyle=\ttfamily\fontsize{7.2}{8.6}\selectfont,
+  keywordstyle=\color{bk}\bfseries, commentstyle=\color{mut}\itshape, stringstyle=\color{ac},
+  backgroundcolor=\color{code}, frame=single, rulecolor=\color{soft}, framesep=3pt,
+  columns=fullflexible, keepspaces=true, showstringspaces=false,
+  morekeywords={TRIGGER,BEFORE,AFTER,EACH,ROW,SIGNAL,CALL,DECLARE,CURSOR,FETCH,LOOP,LEAVE,
+    IF,ELSEIF,THEN,END,COALESCE,HAVING,UNIQUE,KEY,CHECK,CONSTRAINT,IFNULL,CASE,WHEN,ELSE,
+    OPEN,CLOSE,FOR,NOT,BOOLEAN,INTERVAL,DAY,LEFT},
+  literate={→}{{$\rightarrow$}}1 {≤}{{$\le$}}1 {…}{{\ldots}}1}
+\lstset{style=sql}
+  \setbeamertemplate{background}{%
+    \ifcsname cue@\the\c@framenumber\endcsname
+      \vbox to \paperheight{\vfill
+        \hbox{\hspace*{8mm}\colorbox{soft}{\parbox{\dimexpr\paperwidth-16mm-2\fboxsep}{\raggedright\footnotesize
+          \csname cue@\the\c@framenumber\endcsname}}}%
+        \vspace*{6mm}}%
+    \fi}%
+  \cue{3}{\code{01\_schema.sql}, A1 rule triggers in \code{03\_programmability.sql}}{with the keys, next slide}
+  \cue{4}{\code{uk\_account\_phone}}{insert a duplicate phone number \fd{} \code{Duplicate entry}}
+  \cue{6}{\code{02\_seed.sql}}{each actor appears in the demo}
+  \cue{7}{the four procedures in \code{03\_programmability.sql}}{create order 110 and four rule errors; change promotion; accept \fd{} complete \fd{} rate; delete draft 101}
+  \cue{8}{\code{trg\_Order\_*\_DriverEligibility}, \code{\_assert\_driver\_eligibility}}{drivers \#9, \#8, \#7, \#6 refused on order 102; a direct \code{UPDATE} refused too}
+  \cue{9}{\code{trg\_OrderReq\_*\_Reprice}, \code{trg\_Txn\_*\_SyncBalance}}{customer \#2: wallet too low, top-up, order 111, add loading}
+  \cue{10}{both procedures in \code{03\_programmability.sql}}{filter and sort; bad date range; cancel from the list; a service drops out by \code{HAVING}}
+  \cue{11}{\code{fn\_CalculateDriverNetSettlement}, \code{fn\_EvaluateFleetCompliance}}{driver 6; owner 1 OK, owner 4 BLOCKED}
+}
+% \cue{frame}{code}{demo}: bar shown at the bottom of that frame
+\newcommand{\cue}[3]{\expandafter\def\csname cue@#1\endcsname{\textbf{Code}\quad #2\\[0.5mm]\textbf{Demo}\quad #3}}
+\makeatother
+\AtEndDocument{\input{../docs/presenter/backup}}
+\input{slides}

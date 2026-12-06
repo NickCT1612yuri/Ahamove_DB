@@ -255,7 +255,7 @@ def edit_order(order_id: int):
     _attempt(
         "sp_Order_UpdateDetails",
         order_id, g.user["id"],
-        None, _float(form.get("weight")),   # NULL keeps the route's distance
+        _float(form.get("weight")),
         _promo(form.get("promo_code")), _datetime(form.get("scheduled_at")),
         json.dumps(requests),
         success=f"Order #{order_id} updated.",

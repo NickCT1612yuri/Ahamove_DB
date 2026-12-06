@@ -11,26 +11,11 @@ Everything here is read with SELECTs except the two procedure calls above.
 
 from __future__ import annotations
 
-from datetime import date
-
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 import db
 
 bp = Blueprint("account", __name__)
-
-def doc_level(days_left: int | None) -> str | None:
-    """Same buckets as fn_EvaluateFleetCompliance (C9), plus EXPIRED (what C8 refuses)."""
-    if days_left is None:
-        return None
-    if days_left < 0:
-        return "EXPIRED"
-    if days_left < 7:
-        return "URGENT"
-    if days_left <= 14:
-        return "ALARM"
-    return "REMINDER" if days_left <= 30 else "OK"
-
 
 def _require(role: str) -> None:
     if g.user["type"] != role:
@@ -77,7 +62,7 @@ def driver_profile(driver_id: int) -> dict | None:
     found = db.query(
         "SELECT a.AccountID, a.Name, a.PhoneNumber, a.Email, a.AccountStatus,"
         " d.NationalID, d.WorkStatus, d.VerifiedAt, v.Name AS VerifiedByName,"
-        " d.AvgRating, d.Balance, d.CreditLimit, d.OwnerID,"
+        " d.AvgRating, d.Balance, d.CreditLimit,"
         " (SELECT MIN(o.OrderID) FROM `ORDER` o"
         "   WHERE o.DriverID = d.AccountID AND o.Status IN ('ACCEPTED', 'IN_PROCESS')) AS ActiveOrder,"
         " (SELECT COUNT(*) FROM `ORDER` o WHERE o.DriverID = d.AccountID AND o.Status = 'COMPLETED') AS Completed"
@@ -110,41 +95,8 @@ def driver_profile(driver_id: int) -> dict | None:
         " ORDER BY vd.ExpiryDate",
         driver_id,
     )
-    for doc in p["docs"]:
-        doc["Level"] = doc_level(doc["DaysLeft"])
-    p["blockers"] = _blockers(p)
     p["ledger"] = _ledger(driver_id)
-    today = date.today()
-    p["settlement"] = db.call_function(
-        "fn_CalculateDriverNetSettlement", driver_id, date(today.year, 1, 1).isoformat(), today.isoformat()
-    )
-    if p["OwnerID"] is not None:
-        p["fleet"] = db.call_function("fn_EvaluateFleetCompliance", p["OwnerID"], today.isoformat())
     return p
-
-
-def _blockers(p: dict) -> list[str]:
-    """Why an Accept would be refused right now: the C8 trigger's checks, in its order.
-    The trigger stays the authority; this list only explains it before the driver tries."""
-    reasons = []
-    if p["AccountStatus"] != "ACTIVE":
-        reasons.append(f"account is {p['AccountStatus']}")
-    if p["VerifiedAt"] is None:
-        reasons.append("not verified by staff yet")
-    if p["ActiveOrder"]:
-        reasons.append(f"already on order #{p['ActiveOrder']}")
-    elif p["WorkStatus"] != "ONLINE":
-        reasons.append(f"work status is {p['WorkStatus']} (must be ONLINE)")
-    active = [op for op in p["operations"] if op["OpStatus"] == "ACTIVE"]
-    if not active:
-        reasons.append("no ACTIVE operation (service + vehicle)")
-    for op in active:
-        if op["VehicleType"] != op["RequiredVehicleType"]:
-            reasons.append(f"{op['SvcName']}: vehicle is {op['VehicleType']}, needs {op['RequiredVehicleType']}")
-        for doc in p["docs"]:
-            if doc["PlateNumber"] == op["PlateNumber"] and doc["Level"] == "EXPIRED":
-                reasons.append(f"{op['PlateNumber']} {doc['DocType']} expired on {doc['ExpiryDate']}")
-    return reasons
 
 
 # --------------------------------------------------------------------------- routes
@@ -200,8 +152,6 @@ def drivers():
         "   WHERE o.DriverID = d.AccountID AND o.Status IN ('ACCEPTED', 'IN_PROCESS')) AS ActiveOrder"
         " FROM DRIVER d JOIN ACCOUNT a ON a.AccountID = d.AccountID ORDER BY d.AccountID"
     )
-    for row in rows:
-        row["Level"] = doc_level(row["DaysLeft"])
     return render_template("drivers.html", rows=rows)
 
 

@@ -1,0 +1,167 @@
+% Backup appendices of the presenter deck (input by slides_presenter.tex).
+% ------------------------------------------------------------- backup code
+\begin{frame}[fragile]{Appendix D: code · \code{sp\_Order\_Create}}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7.9}{9.2}\selectfont]
+IF v_drops < 1 OR v_drops > v_max_stops THEN
+  CALL _raise(CONCAT('[C1_Route] Service ', p_CityID,
+    '/', p_GroupCode, ' allows 1 to ', v_max_stops,
+    ' drop-offs; got ', v_drops, '.'));
+END IF;
+…
+SET v_distance_fee = ROUND(v_base + v_per_km * v_distance);
+SET v_stop_fee     = v_stop_unit * (v_drops - 1);
+SET v_discount     = _promo_discount(v_promo,
+                       v_distance_fee + v_stop_fee);
+SET v_total = v_distance_fee + v_stop_fee - v_discount;
+IF p_PaymentMethod = 'BALANCE' THEN
+  CALL _assert_wallet(p_CustomerID, v_total, 0);
+END IF;
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Appendix D: code · C8 trigger}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7.9}{9.2}\selectfont]
+CREATE TRIGGER trg_Order_BeforeUpdate_DriverEligibility
+BEFORE UPDATE ON `ORDER` FOR EACH ROW
+BEGIN
+  DECLARE v_new_assignment BOOLEAN;
+  IF NEW.Status IN ('ACCEPTED', 'IN_PROCESS') THEN
+    SET v_new_assignment =
+          OLD.Status NOT IN ('ACCEPTED', 'IN_PROCESS')
+       OR NOT (OLD.DriverID <=> NEW.DriverID);
+    IF v_new_assignment OR NEW.Weight <> OLD.Weight
+       OR NEW.CityID <> OLD.CityID
+       OR NEW.GroupCode <> OLD.GroupCode THEN
+      CALL _assert_driver_eligibility(NEW.DriverID,
+        OLD.OrderID, NEW.OrderID, NEW.Weight,
+        NEW.CityID, NEW.GroupCode, v_new_assignment);
+    END IF;
+  END IF;
+END
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Appendix D: code · \code{sp\_Order\_SearchDetailed}}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7.9}{9.2}\selectfont]
+SELECT o.OrderID, o.Status, o.TotalFee, …,
+       ca.Name, s.SvcName, c.CityName, da.Name
+  FROM `ORDER` o
+  JOIN CUSTOMER cu ON cu.AccountID = o.CustomerID
+  JOIN ACCOUNT ca  ON ca.AccountID = cu.AccountID
+  JOIN SERVICE s   ON s.CityID = o.CityID
+                  AND s.GroupCode = o.GroupCode
+  JOIN CITY c      ON c.CityID = o.CityID
+  LEFT JOIN ACCOUNT da ON da.AccountID = o.DriverID
+ WHERE (p_CityID IS NULL OR o.CityID = p_CityID)
+   AND (p_Status IS NULL OR o.Status = p_Status)
+   AND …
+ ORDER BY
+   CASE WHEN p_SortBy = 'FEE_DESC' THEN o.TotalFee END DESC,
+   …, o.CreatedAt DESC;
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Appendix D: code · \code{sp\_Service\_RevenueAndDriverKPI}}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7.9}{9.2}\selectfont]
+SELECT s.CityID, c.CityName, s.GroupCode, s.SvcName,
+       COUNT(*)                    AS CompletedOrders,
+       COUNT(DISTINCT o.DriverID)  AS ActiveDrivers,
+       SUM(o.TotalFee)             AS GrossRevenue,
+       COALESCE(-SUM(t.Amount), 0) AS PlatformCommission,
+       …
+  FROM SERVICE s
+  JOIN CITY c    ON c.CityID = s.CityID
+  JOIN `ORDER` o ON o.CityID = s.CityID
+                AND o.GroupCode = s.GroupCode
+  LEFT JOIN TRANSACTION t ON t.OrderID = o.OrderID
+                         AND t.TxnType = 'COMMISSION'
+ WHERE o.Status = 'COMPLETED' AND …
+ GROUP BY s.CityID, c.CityName, s.GroupCode, s.SvcName
+HAVING COUNT(*) >= IFNULL(p_MinCompletedOrders, 0)
+   AND SUM(o.TotalFee) >= IFNULL(p_MinGrossRevenue, 0)
+ ORDER BY GrossRevenue DESC;
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Appendix D: code · \code{fn\_CalculateDriverNetSettlement}}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7.9}{9.2}\selectfont]
+DECLARE completed_orders CURSOR FOR
+  SELECT o.OrderID, o.TotalFee, o.PaymentMethod, …
+    FROM `ORDER` o JOIN SERVICE s ON …
+   WHERE o.DriverID = p_DriverID
+     AND o.Status = 'COMPLETED' AND …;
+OPEN completed_orders;
+read_orders: LOOP
+  FETCH completed_orders
+   INTO v_order_id, v_fee, v_payment, v_rate;
+  IF v_done THEN LEAVE read_orders; END IF;
+  SELECT -SUM(Amount) INTO v_value FROM TRANSACTION
+   WHERE OrderID = v_order_id AND AccountID = p_DriverID
+     AND TxnType = 'COMMISSION';
+  IF v_payment = 'BALANCE' THEN
+    SET v_earning = v_earning + v_fee;
+  ELSE
+    SET v_cash = v_cash + v_fee;
+  END IF;
+  …
+END LOOP;
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Appendix D: code · \code{fn\_EvaluateFleetCompliance}}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7.9}{9.2}\selectfont]
+DECLARE fleet_docs CURSOR FOR
+  SELECT d.ExpiryDate
+    FROM VEHICLE v
+    LEFT JOIN VEHICLE_DOC d ON d.PlateNumber = v.PlateNumber
+   WHERE v.OwnerID = p_OwnerID;
+OPEN fleet_docs;
+read_docs: LOOP
+  FETCH fleet_docs INTO v_expiry;
+  IF v_done THEN LEAVE read_docs; END IF;
+  SET v_days = DATEDIFF(v_expiry, p_ReferenceDate);
+  IF v_expiry IS NULL THEN SET v_missing  = v_missing + 1;
+  ELSEIF v_days < 7   THEN SET v_urgent   = v_urgent + 1;
+  ELSEIF v_days <= 14 THEN SET v_alarm    = v_alarm + 1;
+  ELSEIF v_days <= 30 THEN SET v_reminder = v_reminder + 1;
+  ELSE SET v_ok = v_ok + 1;
+  END IF;
+END LOOP;
+SET v_score = GREATEST(0, 100 - 5 * v_reminder
+                            - 15 * v_alarm - 25 * v_urgent);
+\end{lstlisting}
+\end{frame}
+
+% ------------------------------------------------------------- backup screens
+\begin{frame}{Appendix E: screens · §3.1 New order and order detail}
+  \begin{columns}[T]
+    \column{0.48\textwidth}\centering
+    \includegraphics[height=0.74\textheight]{../docs/presenter/figures/app_new_order_error.png}
+    \column{0.5\textwidth}\centering
+    \includegraphics[height=0.74\textheight]{../docs/presenter/figures/app_order_detail.png}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Appendix E: screens · §3.2 Orders · §3.3 Analytics}
+  \begin{columns}[T]
+    \column{0.5\textwidth}\centering
+    \includegraphics[height=0.74\textheight]{../docs/presenter/figures/app_orders.png}
+    \column{0.48\textwidth}\centering
+    \includegraphics[height=0.74\textheight]{../docs/presenter/figures/app_analytics.png}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Appendix E: screens · C8 refusal and driver account}
+  \begin{columns}[T]
+    \column{0.5\textwidth}\centering
+    \includegraphics[width=\linewidth,height=0.7\textheight,keepaspectratio]{../docs/presenter/figures/app_c8_error.png}
+    \column{0.48\textwidth}\centering
+    \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{../docs/presenter/figures/app_driver_account.png}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Appendix E: screens · Drivers}
+  \centering
+  \includegraphics[height=0.72\textheight]{../docs/presenter/figures/app_drivers.png}
+\end{frame}
+

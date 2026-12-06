@@ -83,25 +83,31 @@ CALL _expect_error('negative distance',
   'C4_Fee');
 
 -- ---------------------------------------------------------------------------
--- UPDATE details: re-quote 10 km → 65,000 + 8,000 - 5,000 = 68,000, payment follows
+-- UPDATE details: weight 3 kg + promotion PCT10 instead of AHA50; the route and distance fee stay
+-- as created (C4), the discount is applied and the wallet payment follows
 -- ---------------------------------------------------------------------------
-SET @sql = CONCAT('CALL sp_Order_UpdateDetails(', @new_id, ', 1, 10, 5, ''AHA50'', NULL, NULL)');
+SET @fee_before = (SELECT DistanceFee FROM `ORDER` WHERE OrderID = @new_id);
+SET @sql = CONCAT('CALL sp_Order_UpdateDetails(', @new_id, ', 1, 3, ''PCT10'', NULL, NULL)');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-SELECT o.OrderID, o.DistanceFee, o.TotalFee, t.Amount AS PaymentAmount
+SELECT 'details updated, distance fee kept' AS test,
+       IF(o.DistanceFee = @fee_before AND o.Weight = 3 AND o.PromoCode = 'PCT10' AND t.Amount = -o.TotalFee,
+          'PASS', 'FAIL') AS result,
+       CONCAT('distance fee ', o.DistanceFee, ', discount ', o.Discount, ', total ', o.TotalFee,
+              ', payment ', t.Amount) AS message
   FROM `ORDER` o JOIN TRANSACTION t ON t.OrderID = o.OrderID AND t.TxnType = 'PAYMENT'
  WHERE o.OrderID = @new_id;
 
 CALL _expect_error('edit by another customer',
-  CONCAT('CALL sp_Order_UpdateDetails(', @new_id, ', 2, 10, 5, NULL, NULL, NULL)'), 'C10_Owner');
+  CONCAT('CALL sp_Order_UpdateDetails(', @new_id, ', 2, 5, NULL, NULL, NULL)'), 'C10_Owner');
 CALL _expect_error('edit a COMPLETED order',
-  'CALL sp_Order_UpdateDetails(105, 1, 9, 5, NULL, NULL, NULL)', 'C6_Lifecycle');
+  'CALL sp_Order_UpdateDetails(105, 1, 5, NULL, NULL, NULL)', 'C6_Lifecycle');
 CALL _expect_error('an ASSIGNING order cannot go back to IDLE with a pick-up time',
-  'CALL sp_Order_UpdateDetails(102, 3, NULL, 5, NULL, ''2030-01-01 10:00:00'', NULL)', 'C6_Schedule');
+  'CALL sp_Order_UpdateDetails(102, 3, 5, NULL, ''2030-01-01 10:00:00'', NULL)', 'C6_Schedule');
 
 -- Special requests through the same procedure: LOADING x2 (15,000 each) → RequestFee 30,000;
 -- the §2.2.2 triggers reprice the order and the payment follows.
 SET @sql = CONCAT('CALL sp_Order_UpdateDetails(', @new_id,
-                  ', 1, NULL, 5, ''AHA50'', NULL, ''[{"code":"LOADING","qty":2}]'')');
+                  ', 1, 5, ''AHA50'', NULL, ''[{"code":"LOADING","qty":2}]'')');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 SELECT 'requests set through UpdateDetails' AS test,
        IF(o.RequestFee = 30000 AND t.Amount = -o.TotalFee, 'PASS', 'FAIL') AS result,
@@ -109,13 +115,13 @@ SELECT 'requests set through UpdateDetails' AS test,
   FROM `ORDER` o JOIN TRANSACTION t ON t.OrderID = o.OrderID AND t.TxnType = 'PAYMENT'
  WHERE o.OrderID = @new_id;
 CALL _expect_error('yes/no request with quantity 2',
-  CONCAT('CALL sp_Order_UpdateDetails(', @new_id, ', 1, NULL, 5, ''AHA50'', NULL, ''[{"code":"EXPRESS","qty":2}]'')'),
+  CONCAT('CALL sp_Order_UpdateDetails(', @new_id, ', 1, 5, ''AHA50'', NULL, ''[{"code":"EXPRESS","qty":2}]'')'),
   'C5_Request');
 CALL _expect_error('unknown special request',
-  CONCAT('CALL sp_Order_UpdateDetails(', @new_id, ', 1, NULL, 5, ''AHA50'', NULL, ''[{"code":"BOAT","qty":1}]'')'),
+  CONCAT('CALL sp_Order_UpdateDetails(', @new_id, ', 1, 5, ''AHA50'', NULL, ''[{"code":"BOAT","qty":1}]'')'),
   'C5_Request');
 SET @sql = CONCAT('CALL sp_Order_UpdateDetails(', @new_id,
-                  ', 1, NULL, 5, ''AHA50'', NULL, ''[{"code":"LOADING","qty":0}]'')');
+                  ', 1, 5, ''AHA50'', NULL, ''[{"code":"LOADING","qty":0}]'')');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 SELECT 'request removed with qty 0' AS test,
        IF(RequestFee = 0, 'PASS', 'FAIL') AS result, CONCAT('RequestFee ', RequestFee) AS message

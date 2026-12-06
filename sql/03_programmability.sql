@@ -349,10 +349,11 @@ BEGIN
 END $$
 
 -- -----------------------------------------------------------------------------
--- UPDATE (details). The placing customer may change distance, weight, promotion,
+-- UPDATE (details). The placing customer may change weight, promotion,
 -- schedule and special requests while no driver has accepted the order
 -- (IDLE / ASSIGNING); only an IDLE order may change or drop its pick-up time
--- (C6: the status never moves back). p_Distance NULL keeps the route's distance; p_Requests is
+-- (C6: the status never moves back). The route and its distance fee stay as
+-- created (C4); a new route means cancel and book again. p_Requests is
 -- NULL (keep) or a JSON array [{"code","qty"}, ...] where qty 0 removes a request.
 -- Request rows fire the §2.2.2 triggers (C5 check + reprice); _order_reprice then
 -- settles Discount/TotalFee and the BALANCE payment (C3, C4, C5, C6, C10, C13).
@@ -361,7 +362,6 @@ DROP PROCEDURE IF EXISTS sp_Order_UpdateDetails $$
 CREATE PROCEDURE sp_Order_UpdateDetails(
   IN p_OrderID         INT,
   IN p_ActorAccountID  INT,
-  IN p_Distance        DECIMAL(10,2),
   IN p_Weight          DECIMAL(10,2),
   IN p_PromoCode       VARCHAR(30),
   IN p_ScheduledAt     DATETIME,
@@ -374,8 +374,6 @@ BEGIN
   DECLARE v_customer INT;
   DECLARE v_created, v_scheduled DATETIME;
   DECLARE v_promo VARCHAR(30) DEFAULT NULLIF(TRIM(p_PromoCode), '');
-  DECLARE v_distance DECIMAL(10,2);
-  DECLARE v_distance_fee BIGINT;
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
@@ -385,11 +383,10 @@ BEGIN
 
   START TRANSACTION;
 
-  SELECT o.Status, o.CustomerID, o.CreatedAt, o.ScheduledAt, IFNULL(p_Distance, o.Distance),
-         ROUND(s.BaseFee + s.PerKmFee * IFNULL(p_Distance, o.Distance))
-    INTO v_status, v_customer, v_created, v_scheduled, v_distance, v_distance_fee
-    FROM `ORDER` o JOIN SERVICE s ON s.CityID = o.CityID AND s.GroupCode = o.GroupCode
-   WHERE o.OrderID = p_OrderID
+  SELECT Status, CustomerID, CreatedAt, ScheduledAt
+    INTO v_status, v_customer, v_created, v_scheduled
+    FROM `ORDER`
+   WHERE OrderID = p_OrderID
    FOR UPDATE;
 
   IF v_status IS NULL THEN
@@ -402,9 +399,6 @@ BEGIN
   IF v_status NOT IN ('IDLE', 'ASSIGNING') THEN
     CALL _raise(CONCAT('[C6_Lifecycle] Order #', p_OrderID, ' is ', v_status,
                        '; details can only change before a driver accepts it.'));
-  END IF;
-  IF v_distance <= 0 THEN
-    CALL _raise('[C4_Fee] Distance must be greater than 0 km.');
   END IF;
   IF p_Weight IS NULL OR p_Weight <= 0 THEN
     CALL _raise('[Order_Input] Weight must be greater than 0 kg.');
@@ -422,10 +416,10 @@ BEGIN
 
   -- Keep TotalFee consistent inside this statement; _order_reprice finishes it.
   UPDATE `ORDER`
-     SET Distance = v_distance, Weight = p_Weight, ScheduledAt = p_ScheduledAt,
+     SET Weight = p_Weight, ScheduledAt = p_ScheduledAt,
          Status = IF(p_ScheduledAt IS NULL, 'ASSIGNING', 'IDLE'),
-         PromoCode = v_promo, DistanceFee = v_distance_fee, Discount = 0,
-         TotalFee = v_distance_fee + StopFee + RequestFee
+         PromoCode = v_promo, Discount = 0,
+         TotalFee = DistanceFee + StopFee + RequestFee
    WHERE OrderID = p_OrderID;
 
   -- Special requests (C5): removals first, so the wallet is checked on the final fee

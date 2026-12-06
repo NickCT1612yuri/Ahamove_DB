@@ -76,14 +76,9 @@
   {% endif %}
 </div>
 
-<div class="alert alert-{{ 'success' if not p.blockers else 'warning' }}">
-  {% if not p.blockers %}
-    <strong>Ready to accept orders</strong>: {% for op in p.operations if op.OpStatus == 'ACTIVE' %}{{ op.SvcName }} up to {{ op.LoadCapacity }} kg{{ ', ' if not loop.last }}{% endfor %}.
-  {% else %}
-    <strong>Cannot accept new orders now:</strong> {{ p.blockers|join('; ') }}.
-  {% endif %}
-  {% if p.ActiveOrder %}<a href="{{ url_for('orders.order_detail', order_id=p.ActiveOrder) }}">Open order #{{ p.ActiveOrder }}</a>{% endif %}
-</div>
+{% if p.ActiveOrder %}
+<div class="alert alert-info">On order <a href="{{ url_for('orders.order_detail', order_id=p.ActiveOrder) }}">#{{ p.ActiveOrder }}</a>.</div>
+{% endif %}
 
 <div class="row g-3">
   <div class="col-lg-5">
@@ -97,17 +92,6 @@
         {{ field('Wallet', p.Balance|vnd) }}{{ field('Minimum balance', (-p.CreditLimit)|vnd) }}
       </div>
     </div>
-    <div class="card card-body mb-3">
-      <h2 class="h6 text-uppercase text-secondary">Settlement this year</h2>
-      {% if p.settlement.startswith('[') %}<div class="text-danger small">{{ p.settlement }}</div>
-      {% else %}<ul class="small mb-0">{% for part in p.settlement.split(' | ') %}<li>{{ part }}</li>{% endfor %}</ul>{% endif %}
-    </div>
-    {% if p.fleet %}
-    <div class="card card-body mb-3">
-      <h2 class="h6 text-uppercase text-secondary">Own fleet</h2>
-      <ul class="small mb-0">{% for part in p.fleet.split(' | ') %}<li>{{ part }}</li>{% endfor %}</ul>
-    </div>
-    {% endif %}
   </div>
 
   <div class="col-lg-7">
@@ -128,16 +112,15 @@
     <div class="card card-body mb-3">
       <h2 class="h6 text-uppercase text-secondary">Vehicle papers</h2>
       <table class="table table-sm mb-0">
-        <thead><tr><th>Vehicle</th><th>Paper</th><th>Expires</th><th>Level</th></tr></thead>
+        <thead><tr><th>Vehicle</th><th>Paper</th><th>Expires</th></tr></thead>
         {% for d in p.docs %}
           <tr>
             <td>{{ d.PlateNumber }}</td>
             <td>{{ d.DocType }} <span class="small text-secondary">{{ d.DocNumber }}</span></td>
-            <td>{{ d.ExpiryDate }} <span class="small text-secondary">
-              ({{ 'expired ' ~ (-d.DaysLeft) ~ ' days ago' if d.DaysLeft < 0 else d.DaysLeft ~ ' days left' }})</span></td>
-            <td><span class="badge text-bg-{{ level_colors[d.Level] }}">{{ d.Level }}</span></td>
+            <td class="{{ 'text-danger fw-semibold' if d.DaysLeft < 0 }}">{{ d.ExpiryDate }}
+              <span class="small">({{ 'expired ' ~ (-d.DaysLeft) ~ ' days ago' if d.DaysLeft < 0 else d.DaysLeft ~ ' days left' }})</span></td>
           </tr>
-        {% else %}<tr><td colspan="4" class="text-secondary">No papers on file.</td></tr>{% endfor %}
+        {% else %}<tr><td colspan="3" class="text-secondary">No papers on file.</td></tr>{% endfor %}
       </table>
     </div>
     <div class="card card-body">

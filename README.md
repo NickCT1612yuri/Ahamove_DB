@@ -63,14 +63,14 @@ lists the exact `CALL` / `SELECT fn(...)` statements sent to MySQL. Errors are r
 `SIGNAL SQLSTATE '45000'` and a message of the form `[ConstraintCode] explanation`, shown as-is in the UI.
 
 Extras beyond the spec: route distance is estimated from the address text (`fn_EstimateRouteKm`), customers
-can top up their wallet, drivers can go ONLINE/OFFLINE, and staff get a **Drivers** page (papers, eligibility).
+can top up their wallet, drivers can go ONLINE/OFFLINE, and staff get a **Drivers** page (status, papers, active order).
 
 ## Presentation
 
 `presentation/slides.pdf` (LaTeX Beamer source `slides.tex`, figures from A1 and app screenshots in
-`figures/`). Each topic starts from a picture of the A1 survey or EERD, then the code is opened and run in
-the app: schema and functional dependencies, §2.1–§2.4, and the §3 screens. The appendix holds the full FD
-table, the A1 rule map, backup code and backup screenshots. Rebuild with
+`figures/`). The slides follow the order of the A2 requirements (§1.1 → §3); each part starts from a
+picture of the A1 survey or EERD, then the code is opened and run live in the app. The appendix holds the
+full FD table, the relational schema and the A1 rule map. Rebuild with
 `cd presentation && xelatex slides && xelatex slides`.
 
 ## Project structure

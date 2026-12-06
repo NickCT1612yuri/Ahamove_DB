@@ -11,7 +11,7 @@
 
 ## Phần 0: Functional Dependency (thầy nói sẽ hỏi nhiều nhất)
 
-Phân tích đầy đủ từng bảng: [FD_analysis.md](FD_analysis.md). Slide tương ứng: 7–10 và phụ lục A. **Cả 5 người** phải trả lời được phần này; D trả lời chính.
+Phân tích đầy đủ từng bảng: [FD_analysis.md](FD_analysis.md). Slide tương ứng: 4–5 và phụ lục A. **Cả 5 người** phải trả lời được phần này; D trả lời chính.
 
 **F1. FD là gì? Cho một ví dụ trong hệ thống.**
 `X → Y` nghĩa là hai bộ bất kỳ trùng nhau trên X thì phải trùng nhau trên Y. FD đến từ **luật nghiệp vụ**, không phải từ dữ liệu đang có. Ví dụ A1 ghi rõ: trong OPERATION, `(DriverID, CityID, GroupCode) → PlateNumber` (với một dịch vụ, mỗi tài xế dùng đúng một xe).
@@ -160,6 +160,8 @@ Theo C4, phí được **đóng băng lúc tạo đơn**: sau này đổi bảng
 
 **16. (A) Tại sao có hai procedure sửa?**
 `sp_Order_UpdateDetails` sửa nội dung đơn (kg, mã khuyến mãi, giờ hẹn, yêu cầu đặc biệt) và chỉ khách được làm khi chưa có tài xế. `sp_Order_UpdateLifecycle` chuyển trạng thái (nhận, rút, bắt đầu, hoàn thành, huỷ, đánh giá) với quy tắc riêng cho từng vai trò. Hai loại có quy tắc khác hẳn nhau, nên tách ra cho dễ đọc. Mọi quy tắc chuyển trạng thái nằm ở một chỗ.
+
+*Hỏi thêm: vì sao khách không sửa được điểm lấy/giao hay số km?* Lộ trình là cơ sở tính giá, và theo C4 phí quãng đường bị đóng băng lúc tạo đơn. Đổi lộ trình kéo theo C1 (số điểm, SeqNo liên tiếp), C2 (COD), C3 (CASH_BY_RECIPIENT chỉ 1 điểm giao), tính lại km, phí, ví, và cả `ORDER_ITEM`, giao dịch COD đang trỏ vào `(OrderID, SeqNo)`. Vì vậy `UpdateDetails` không có tham số km hay lộ trình; muốn đổi thì huỷ (miễn phí khi chưa có tài xế) rồi đặt lại. Đề §2.1 cũng chỉ yêu cầu thêm/sửa/xoá trên **một** bảng (ORDER).
 
 **17. (A) Khi nào được xoá đơn? Vì sao cần xoá khi đã có huỷ?**
 Chỉ xoá được đơn **chưa từng có tài xế nhận** (IDLE/ASSIGNING và `WithdrawCount = 0`), do chính khách đặt hoặc nhân viên có quyền SUPERVISE_ORDER. Mục đích là dọn đơn tạo nhầm hoặc trùng để không làm bẩn danh sách, KPI và sổ giao dịch. Đơn đã có tài xế dính tới lịch sử (đánh giá, hoa hồng, hoàn tiền), nên phải **huỷ** để giữ vết.
