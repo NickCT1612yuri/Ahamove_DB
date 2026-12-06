@@ -29,8 +29,6 @@ def _connection():
                 user=Config.MYSQL_USER,
                 password=Config.MYSQL_PASSWORD,
                 database=Config.MYSQL_DATABASE,
-                charset="utf8mb4",
-                collation="utf8mb4_0900_ai_ci",
                 autocommit=True,
             )
         except mysql.connector.Error as exc:

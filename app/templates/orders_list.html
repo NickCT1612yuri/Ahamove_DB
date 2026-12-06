@@ -4,7 +4,7 @@
 {% block content %}
 <div class="d-flex align-items-center justify-content-between mb-2">
   <div>
-    <h1 class="h4 mb-0">{{ 'My orders' if user.type == 'CUSTOMER' else 'All orders' }}</h1>
+    <h1 class="h4 mb-0">{{ {'CUSTOMER': 'My orders', 'DRIVER': 'Open and my orders'}.get(user.type, 'All orders') }}</h1>
     {% if wallet %}<div class="text-secondary small">Wallet <strong>{{ wallet.Balance|vnd }}</strong>{% if wallet.CreditLimit %} · credit {{ wallet.CreditLimit|vnd }}{% endif %}</div>{% endif %}
   </div>
   {% if user.type == 'CUSTOMER' %}<a class="btn btn-primary" href="{{ url_for('orders.new_order') }}">+ New order</a>{% endif %}
@@ -30,18 +30,16 @@
       <label class="form-label" for="f-payment">Payment</label>
       <select class="form-select" id="f-payment" name="payment">
         <option value="">Any</option>
-        {% for p in payments %}<option {{ 'selected' if f.payment == p }}>{{ p }}</option>{% endfor %}
+        {% for p in payments %}<option value="{{ p }}" {{ 'selected' if f.payment == p }}>{{ payment_labels[p] }}</option>{% endfor %}
       </select>
     </div>
+    {% if user.type == 'STAFF' %}
     <div class="col-6 col-md-2">
       <label class="form-label" for="f-phone">Customer phone</label>
-      {% if user.type == 'CUSTOMER' %}
-      <input class="form-control" id="f-phone" value="{{ f.phone }}" disabled>
-      {% else %}
       <input class="form-control" id="f-phone" name="phone" value="{{ f.phone }}" placeholder="e.g. 0901"
              inputmode="numeric" pattern="[0-9]{1,10}" maxlength="10" title="Digits only, up to 10">
-      {% endif %}
     </div>
+    {% endif %}
     <div class="col-6 col-md-2">
       <label class="form-label" for="f-from">Created from</label>
       <input class="form-control" type="date" id="f-from" name="from_date" value="{{ f.from_date }}">
@@ -83,7 +81,7 @@
         </td>
         <td>{{ o.CustomerName }}<div class="small text-secondary">{{ o.CustomerPhone }}</div></td>
         <td>{{ o.SvcName }}</td>
-        <td class="small">{{ o.PaymentMethod }}</td>
+        <td class="small">{{ payment_labels[o.PaymentMethod] }}</td>
         <td class="text-end">{{ o.Distance }} km</td>
         <td class="text-end">{{ o.TotalFee|vnd }}</td>
         <td class="small">{{ o.CreatedAt.strftime('%d/%m/%Y %H:%M') }}</td>

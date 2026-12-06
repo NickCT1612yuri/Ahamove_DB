@@ -13,6 +13,10 @@ STATUS_COLORS = {
 }
 
 
+# Payment methods (C3) as customers read them.
+PAYMENT_LABELS = {"BALANCE": "Wallet balance", "CASH": "Cash by sender", "CASH_BY_RECIPIENT": "Cash by recipient"}
+
+
 # Vehicle paper alert levels (C9) → Bootstrap colours.
 LEVEL_COLORS = {"OK": "success", "REMINDER": "info", "ALARM": "warning", "URGENT": "danger", "EXPIRED": "dark"}
 
@@ -38,7 +42,7 @@ def create_app() -> Flask:
 
     @app.context_processor
     def globals_for_templates():
-        return {"status_colors": STATUS_COLORS, "level_colors": LEVEL_COLORS, "sql_log": db.page_log(), "user": g.get("user")}
+        return {"status_colors": STATUS_COLORS, "level_colors": LEVEL_COLORS, "payment_labels": PAYMENT_LABELS, "sql_log": db.page_log(), "user": g.get("user")}
 
     @app.errorhandler(403)
     def wrong_role(_err):

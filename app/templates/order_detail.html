@@ -7,7 +7,7 @@
   <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('orders.list_orders') }}">← Orders</a>
   <h1 class="h4 mb-0">Order #{{ o.OrderID }}</h1>
   {{ m.status_badge(o.Status) }}
-  <span class="text-secondary">{{ o.SvcName }} · {{ o.PaymentMethod }}</span>
+  <span class="text-secondary">{{ o.SvcName }} · {{ payment_labels[o.PaymentMethod] }}</span>
   <div class="ms-auto">{{ m.order_actions(o, here) }}</div>
 </div>
 
@@ -55,10 +55,8 @@
         </div>
         <div class="col-6">
           <label class="form-label small" for="e-promo">Promotion</label>
-          <select class="form-select form-select-sm" id="e-promo" name="promo_code">
-            <option value="">No promotion</option>
-            {% for p in promotions %}<option {{ 'selected' if o.PromoCode == p.PromoCode }}>{{ p.PromoCode }}</option>{% endfor %}
-          </select>
+          <input class="form-control form-control-sm text-uppercase" id="e-promo" name="promo_code" maxlength="30"
+                 autocomplete="off" placeholder="None" value="{{ o.PromoCode or '' }}">
         </div>
         {% if o.Status == 'IDLE' %}
         <div class="col-6">

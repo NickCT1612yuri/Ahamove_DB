@@ -1,6 +1,6 @@
 # Phân tích Functional Dependency của 23 bảng
 
-> Tài liệu nội bộ của nhóm (thư mục `docs/` sẽ bị xoá trước khi nộp). Slide tương ứng: 6–12 và phụ lục A trong `presentation/slides.pdf`. Câu hỏi ôn: [Question.md](Question.md), phần 0.
+> Tài liệu nội bộ của nhóm (thư mục `docs/` sẽ bị xoá trước khi nộp). Slide tương ứng: 7–10 và phụ lục A trong `presentation/slides.pdf`. Câu hỏi ôn: [Question.md](Question.md), phần 0.
 
 Thầy nói sẽ hỏi chủ yếu về FD. Tài liệu này giúp **cả 5 người** tự trả lời được ba câu cho bất kỳ bảng nào:
 

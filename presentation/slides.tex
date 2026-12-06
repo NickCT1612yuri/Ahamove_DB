@@ -1,6 +1,7 @@
 % !TeX program = xelatex
 % Database Systems (CO2013), Assignment 2: presentation slides
 % Build (from this folder): xelatex slides && xelatex slides
+% Each topic: an A1 picture on the slide, then the code, then the live demo.
 \documentclass[aspectratio=169,11pt]{beamer}
 
 \usepackage{amssymb}
@@ -40,6 +41,12 @@
 \newcommand{\good}{{\color{ok}\textbf{BCNF}}}
 \newcommand{\yes}{{\color{ok}$\checkmark$}}
 \newcommand{\keybox}[1]{\begin{center}\colorbox{soft}{\parbox{0.92\linewidth}{\centering\strut #1\strut}}\end{center}}
+\newcommand{\source}[1]{\par\vspace{1mm}{\scriptsize\color{mut}#1}}
+% bottom bar of a topic slide: where the code is, what the demo shows
+\newcommand{\codedemo}[2]{\vfill\colorbox{soft}{\parbox{\dimexpr\linewidth-2\fboxsep}{\raggedright\small
+  \textbf{Code}\quad #1\\[0.5mm]\textbf{Demo}\quad #2}}}
+% EERD region, given as the margins to cut (left bottom right, top) in pt
+\newcommand{\eerd}[2]{\includegraphics[trim=#1,clip,#2]{figures/ahamove_eerd.pdf}}
 
 \lstdefinestyle{sql}{language=SQL, basicstyle=\ttfamily\fontsize{7.2}{8.6}\selectfont,
   keywordstyle=\color{bk}\bfseries, commentstyle=\color{mut}\itshape, stringstyle=\color{ac},
@@ -73,14 +80,23 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Outline}
-  \large
-  \begin{enumerate}\setlength{\itemsep}{4mm}
-    \item From the A1 design to MySQL
-    \item Functional dependencies and normal forms
-    \item SQL objects: procedures, triggers, functions
-    \item Application and live demo
-  \end{enumerate}
+\begin{frame}{How we present: A1 picture \fd{} code \fd{} live demo}
+  \footnotesize\setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\linewidth}{@{}P{3.3cm} P{2.9cm} L P{3.3cm}@{}}
+    \toprule
+    Topic & A1 picture & Code & Demo\\
+    \midrule
+    §1 Schema, FDs & EERD & \code{01\_schema.sql} & duplicate phone\\
+    §2.1 Create an order & booking detail & \code{sp\_Order\_Create} & order 110, rule errors\\
+    §2.2.2 Fee \fd{} wallet & order detail & request and ledger triggers & requests, top-up\\
+    §2.2.1 Driver eligibility & driver activation & C8 triggers & refused drivers\\
+    §2.1 Life cycle, delete & driver app, proof photo & \code{sp\_Order\_UpdateLifecycle}\newline\code{sp\_Order\_Delete} & accept \fd{} rate, delete\\
+    §2.3.1 Search & order list, roles & \code{sp\_Order\_SearchDetailed} & filters, cancel\\
+    §2.3.2, §2.4 Reports & fleet management & KPI procedure, two functions & KPI, settlement, fleet\\
+    \bottomrule
+  \end{tabularx}
+  \vspace{4mm}
+  \begin{center}\small All screens run on the real database; every page footer prints the SQL it sent.\end{center}
 \end{frame}
 
 % =============================================================================
@@ -96,9 +112,9 @@
     \end{itemize}
     \vspace{4mm}
     \keybox{A1: EERD \fd{} \textbf{23 relations}, rules \textbf{C1–C13}}
-    \column{0.54\textwidth}
-    \centering\includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{figures/pp_order_list.jpg}\par\vspace{1mm}
-    \includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{figures/drv_order_flow.jpg}
+    \column{0.54\textwidth}\centering
+    \includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{figures/pp_api_account.jpg}
+    \source{A1 survey: Partner Portal, API account of a partner}
   \end{columns}
 \end{frame}
 
@@ -129,6 +145,20 @@
   \end{columns}
 \end{frame}
 
+\begin{frame}{Sample data}
+  \begin{itemize}\setlength{\itemsep}{4mm}
+    \item 5–31 rows per table, loaded with every FK and \code{CHECK} on
+    \item Every order status appears (orders 101–109)
+    \item Every error has an actor:
+      \begin{itemize}\small
+        \item customer \#2: low wallet
+        \item drivers \#7, \#8, \#9: busy, not verified, expired insurance
+        \item staff \#12: no permission to cancel
+      \end{itemize}
+  \end{itemize}
+  \codedemo{\code{02\_seed.sql}}{each actor appears in the demo}
+\end{frame}
+
 % =============================================================================
 \begin{frame}{Functional dependencies: method}
   \begin{columns}[T]
@@ -152,95 +182,41 @@
   \keybox{\textbf{Result:} 21 relations in BCNF · \code{ORDER} and \code{CUSTOMER} in 2NF by design}
 \end{frame}
 
-\begin{frame}[fragile]{Example: \code{OPERATION}}
+\begin{frame}{FDs read from the EERD}
   \begin{columns}[T]
-    \column{0.52\textwidth}
-    \small\code{OPERATION}(DriverID, CityID, GroupCode, PlateNumber, ActivatedAt, OpStatus)
-    \keybox{DriverID, CityID, GroupCode \fd{} PlateNumber, ActivatedAt, OpStatus}
-    \begin{itemize}\small\setlength{\itemsep}{2mm}
-      \item One vehicle per driver per service (A1)
-      \item PlateNumber \nfd{} DriverID: a partner truck has several drivers
-      \item Closure of the key $= R$, only key \fd{} \good
-    \end{itemize}
-    \column{0.44\textwidth}
-\begin{lstlisting}
-CREATE TABLE OPERATION (
-  DriverID    INT         NOT NULL,
-  CityID      CHAR(3)     NOT NULL,
-  GroupCode   VARCHAR(20) NOT NULL,
-  PlateNumber VARCHAR(20) NOT NULL,
-  ActivatedAt DATETIME    NOT NULL,
-  OpStatus    VARCHAR(20) NOT NULL,
-  PRIMARY KEY (DriverID, CityID, GroupCode),
-  …
-);
-\end{lstlisting}
+    \column{0.42\textwidth}\centering
+    \eerd{864pt 514pt 252pt 288pt}{height=0.42\textheight}\par\vspace{1mm}
+    {\footnotesize\textbf{DriverID, CityID, GroupCode \fd{} PlateNumber}\\
+    PlateNumber \nfd{} DriverID · one key \fd{} \good}
+    \column{0.55\textwidth}\centering
+    \eerd{504pt 1016pt 432pt 62pt}{width=0.92\linewidth}\par\vspace{1mm}
+    {\footnotesize\textbf{PhoneNumber \fd{} AccountID, Email \fd{} AccountID}\\
+    three candidate keys: PK + 2 \code{UNIQUE} \fd{} \good}
   \end{columns}
+  \codedemo{\code{OPERATION}, \code{ACCOUNT} in \code{01\_schema.sql}}{insert a duplicate phone number \fd{} \code{Duplicate entry}}
 \end{frame}
 
-\begin{frame}[fragile]{Example: several candidate keys}
+\begin{frame}{Non-key FDs kept on purpose}
   \begin{columns}[T]
-    \column{0.52\textwidth}
-    \small\code{ACCOUNT}(AccountID, PhoneNumber, Email, Name, …)
-    \begin{itemize}\small\setlength{\itemsep}{2mm}
-      \item PhoneNumber \fd{} AccountID, Email \fd{} AccountID
-      \item Candidate keys: AccountID, PhoneNumber, Email \fd{} \good
-      \item PK = AccountID; the others become \code{UNIQUE}
-    \end{itemize}
-    \vspace{3mm}
-    \small Same pattern: \code{VEHICLE}, \code{PARTNER}, \code{DRIVER}, \code{CITY}, \code{PATH\_POINT}
-    \column{0.44\textwidth}
-\begin{lstlisting}
-CREATE TABLE ACCOUNT (
-  AccountID   INT          NOT NULL,
-  PhoneNumber VARCHAR(20)  NOT NULL,
-  Email       VARCHAR(120) NOT NULL,
-  …
-  PRIMARY KEY (AccountID),
-  UNIQUE KEY uk_account_phone (PhoneNumber),
-  UNIQUE KEY uk_account_email (Email),
-  …
-);
-\end{lstlisting}
+    \column{0.46\textwidth}\centering
+    \eerd{540pt 82pt 288pt 864pt}{width=\linewidth}
+    \source{EERD: \code{ORDER}, derived \code{TotalFee} from \code{Fee}}
+    \column{0.5\textwidth}
+    \small\setlength{\tabcolsep}{4pt}
+    \begin{tabularx}{\linewidth}{@{}L l@{}}
+      \toprule
+      FD & Guard\\
+      \midrule
+      ORDER: fees \fd{} TotalFee & \code{CHECK}\\
+      ORDER: CancelledBy \fd{} CancelledByType & trigger\\
+      CUSTOMER: ParentID \fd{} PartnerID & trigger\\
+      \bottomrule
+    \end{tabularx}
+    \vspace{4mm}
+    Same row \fd{} \code{CHECK}\\
+    Other rows or tables \fd{} trigger
   \end{columns}
-\end{frame}
-
-\begin{frame}{Normal forms of the 23 relations}
-  \small\setlength{\tabcolsep}{5pt}
-  \begin{tabularx}{\linewidth}{@{}L P{4.4cm} l@{}}
-    \toprule
-    Relations & Keys & Form\\
-    \midrule
-    ACCOUNT, PARTNER, DRIVER, VEHICLE, CITY, PATH\_POINT & several, PK + UNIQUE & \good\\
-    OWNER, STAFF, PROMOTION, SERVICE, OPERATION, VEHICLE\_DOC, ORDER\_ITEM, … & one key & \good\\
-    STAFF\_PERMISSION, PARTNER\_ROLE, ROLE\_PERMISSION & all-key & \good\\
-    TRANSACTION & TxnID + 2 conditional keys & \good\\
-    \midrule
-    \rowcolor{soft} ORDER, CUSTOMER & non-key FDs kept & 2NF\\
-    \bottomrule
-  \end{tabularx}
-  \vspace{5mm}
-  \begin{center}\small No partial dependency: every composite key is a weak entity or an M:N link.\end{center}
-\end{frame}
-
-\begin{frame}[fragile]{Non-key FDs kept on purpose}
-  \small\setlength{\tabcolsep}{5pt}
-  \begin{tabularx}{\linewidth}{@{}P{5.2cm} L P{3.4cm}@{}}
-    \toprule
-    FD & Why keep it & Guard\\
-    \midrule
-    ORDER: fees \fd{} TotalFee & derived attribute of §2.2.2 & \code{CHECK}\\
-    ORDER: CancelledBy \fd{} CancelledByType & SYSTEM cancels have no account & trigger\\
-    CUSTOMER: ParentID \fd{} PartnerID & root customers have no parent & trigger (C10)\\
-    \bottomrule
-  \end{tabularx}
-  \vspace{5mm}
-\begin{lstlisting}
-CONSTRAINT chk_order_total_fee
-  CHECK (TotalFee = DistanceFee + StopFee + RequestFee - Discount)
-\end{lstlisting}
-  \vspace{2mm}
-  \begin{center}\small Same row \fd{} \code{CHECK} · other rows or tables \fd{} trigger\end{center}
+  \codedemo{\code{chk\_order\_total\_fee}, \code{uk\_order\_one\_active\_per\_driver}}{shown with the fee chain}
 \end{frame}
 
 \begin{frame}{Looks like an FD, but is not}
@@ -259,325 +235,122 @@ CONSTRAINT chk_order_total_fee
   \keybox{An FD is a business rule. Equal in the sample data is not enough.}
 \end{frame}
 
-\begin{frame}[fragile]{Enforcing constraints}
-  \begin{columns}[T]
-    \column{0.46\textwidth}
-    \begin{itemize}\setlength{\itemsep}{3mm}
-      \item \textbf{One row} \fd{} \code{CHECK} (65)
-      \item \textbf{Keys} \fd{} \code{PRIMARY KEY}, \code{UNIQUE}
-      \item \textbf{Conditional keys} \fd{} functional \code{UNIQUE}
-      \item \textbf{Other rows or tables} \fd{} triggers
-    \end{itemize}
-    \vspace{3mm}
-    \small Triggers only where a \code{CHECK} cannot work.
-    \column{0.5\textwidth}
-    \small One active order per driver:
-\begin{lstlisting}
-UNIQUE KEY uk_order_one_active_per_driver
-  ((CASE WHEN Status IN ('ACCEPTED', 'IN_PROCESS')
-         THEN DriverID END))
-\end{lstlisting}
-    \small\vspace{2mm}
-    \code{NULL} is never a duplicate, so only active orders compete.
-  \end{columns}
-\end{frame}
-
 % =============================================================================
-\begin{frame}{Sample data}
-  \begin{itemize}\setlength{\itemsep}{4mm}
-    \item 5–31 rows per table, loaded with every FK and \code{CHECK} on
-    \item Every order status appears (orders 101–109)
-    \item Every error has an actor:
-      \begin{itemize}\small
-        \item customer \#2: low wallet
-        \item drivers \#7, \#8, \#9: busy, not verified, expired insurance
-        \item staff \#12: no permission to cancel
-      \end{itemize}
-  \end{itemize}
-\end{frame}
-
-% =============================================================================
-\begin{frame}[fragile]{§2.1 Insert: \code{sp\_Order\_Create}}
+\begin{frame}{§2.1 Create an order}
   \begin{columns}[T]
-    \column{0.4\textwidth}
-    Checks before writing:
+    \column{0.52\textwidth}\centering
+    \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{figures/op_booking_detail.jpg}
+    \source{A1 survey: booking detail, Onwheel operator}
+    \column{0.44\textwidth}
+    One call writes the order, its points and its payment.
     \begin{itemize}\small\setlength{\itemsep}{1mm}
       \item C1 route: 1..MaxStops drop-offs
       \item C2 COD $\le$ limit
       \item C3 wallet covers the fee
       \item C6 schedule $\ge$ 15 min ahead
-      \item C13 promotion valid
+      \item C13 promotion code valid
       \item C4 fee formula
     \end{itemize}
-    \vspace{2mm}
-    \small Each error has its own message.
-    \column{0.56\textwidth}
-\begin{lstlisting}
-IF v_drops < 1 OR v_drops > v_max_stops THEN
-  CALL _raise(CONCAT('[C1_Route] Service ', p_CityID,
-    '/', p_GroupCode, ' allows 1 to ', v_max_stops,
-    ' drop-offs; got ', v_drops, '.'));
-END IF;
-…
-SET v_distance_fee = ROUND(v_base + v_per_km * v_distance);
-SET v_stop_fee     = v_stop_unit * (v_drops - 1);
-SET v_discount     = _promo_discount(v_promo,
-                       v_distance_fee + v_stop_fee);
-SET v_total = v_distance_fee + v_stop_fee - v_discount;
-IF p_PaymentMethod = 'BALANCE' THEN
-  CALL _assert_wallet(p_CustomerID, v_total, 0);
-END IF;
-\end{lstlisting}
   \end{columns}
+  \codedemo{\code{sp\_Order\_Create} · \code{03\_programmability.sql}}{create order 110; wrong promotion, 4 drop-offs, too much COD}
 \end{frame}
 
-\begin{frame}{§2.1 Update and delete}
+\begin{frame}{§2.2.2 Derived attributes: fee \fd{} wallet}
   \begin{columns}[T]
-    \column{0.48\textwidth}
-    \textbf{Update}
-    \begin{itemize}\small\setlength{\itemsep}{2mm}
-      \item \code{sp\_Order\_UpdateDetails}: weight, promotion, time, requests; before a driver accepts
-      \item \code{sp\_Order\_UpdateLifecycle}: assign, withdraw, start, complete, cancel, rate
-      \item A trigger allows only legal status changes
-    \end{itemize}
-    \column{0.48\textwidth}
-    \textbf{Delete: \code{sp\_Order\_Delete}}
-    \begin{itemize}\small\setlength{\itemsep}{2mm}
-      \item Allowed: a draft never accepted, by its customer or a supervisor
-      \item The payment is refunded first
-      \item Otherwise refused: the order is history, cancel it instead
-    \end{itemize}
+    \column{0.46\textwidth}\centering
+    \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{figures/pp_order_detail.jpg}
+    \source{A1 survey: order detail with fee lines}
+    \column{0.5\textwidth}\centering
+    \begin{tikzpicture}[node distance=3.5mm and 6mm, every node/.style={font=\footnotesize},
+        box/.style={draw=bk, fill=soft, rounded corners=2pt, align=center, minimum width=3.6cm, minimum height=7mm, inner sep=2pt},
+        dml/.style={draw=ac, rounded corners=2pt, align=center, minimum width=2.4cm, inner sep=2pt},
+        ar/.style={-{Stealth[length=2mm]}, thick, bk}]
+      \node[dml] (req) {change \code{ORDER\_REQUEST}};
+      \node[box, below=of req] (b) {\textbf{B}: RequestFee, TotalFee};
+      \node[box, below=of b] (pay) {PAYMENT = $-$TotalFee};
+      \node[box, below=of pay] (a) {\textbf{A}: Balance = $\sum$ ledger};
+      \node[dml, below=of a] (txn) {top-up, completion, refund};
+      \draw[ar] (req) -- (b);
+      \draw[ar] (b) -- (pay);
+      \draw[ar] (pay) -- (a);
+      \draw[ar] (txn) -- (a);
+    \end{tikzpicture}\par\vspace{2mm}
+    \small B is computed before A
   \end{columns}
+  \codedemo{\code{trg\_OrderReq\_*\_Reprice}, \code{trg\_Txn\_*\_SyncBalance}}{add requests to order 110; a customer tops up and retries}
 \end{frame}
 
-% =============================================================================
-\begin{frame}[fragile]{§2.2.1 Trigger: driver eligibility (C8)}
+\begin{frame}{§2.2.1 Trigger: driver eligibility (C8)}
   \begin{columns}[T]
-    \column{0.4\textwidth}
-    A driver can take an order only if:
+    \column{0.52\textwidth}\centering
+    \includegraphics[width=\linewidth,height=0.56\textheight,keepaspectratio]{figures/op_driver_profile.jpg}
+    \source{A1 survey: driver activation, Onwheel operator}
+    \column{0.44\textwidth}
+    A driver takes an order only if:
     \begin{itemize}\small\setlength{\itemsep}{1mm}
       \item active, verified, online, free
       \item operates this service
       \item vehicle fits; papers valid
       \item wallet covers COD + commission
     \end{itemize}
-    \vspace{2mm}
-    \small Broken by: \code{INSERT}/\code{UPDATE ORDER}, \code{UPDATE}/\code{DELETE OPERATION}\par\vspace{1mm}
-    Reads 8 tables \fd{} cannot be a \code{CHECK}.
-    \column{0.56\textwidth}
-\begin{lstlisting}
-CREATE TRIGGER trg_Order_BeforeUpdate_DriverEligibility
-BEFORE UPDATE ON `ORDER` FOR EACH ROW
-BEGIN
-  DECLARE v_new_assignment BOOLEAN;
-  IF NEW.Status IN ('ACCEPTED', 'IN_PROCESS') THEN
-    SET v_new_assignment =
-          OLD.Status NOT IN ('ACCEPTED', 'IN_PROCESS')
-       OR NOT (OLD.DriverID <=> NEW.DriverID);
-    IF v_new_assignment OR NEW.Weight <> OLD.Weight
-       OR NEW.CityID <> OLD.CityID
-       OR NEW.GroupCode <> OLD.GroupCode THEN
-      CALL _assert_driver_eligibility(NEW.DriverID,
-        OLD.OrderID, NEW.OrderID, NEW.Weight,
-        NEW.CityID, NEW.GroupCode, v_new_assignment);
-    END IF;
-  END IF;
-END
-\end{lstlisting}
+    \vspace{1mm}
+    \small Broken by: \code{INSERT}/\code{UPDATE ORDER}, \code{UPDATE}/\code{DELETE OPERATION}
   \end{columns}
+  \codedemo{\code{trg\_Order\_BeforeUpdate\_DriverEligibility}, \code{\_assert\_driver\_eligibility}}{drivers \#9, \#8, \#7, \#6 refused; a direct \code{UPDATE} refused too}
 \end{frame}
 
-\begin{frame}{§2.2.2 Derived attributes: B before A}
+\begin{frame}{§2.1 Order life cycle and delete}
   \begin{columns}[T]
-    \column{0.56\textwidth}\centering
-    \begin{tikzpicture}[node distance=5mm and 8mm, every node/.style={font=\footnotesize},
-        box/.style={draw=bk, fill=soft, rounded corners=2pt, align=center, minimum width=3.6cm, minimum height=9mm, inner sep=3pt},
-        dml/.style={draw=ac, rounded corners=2pt, align=center, minimum width=2.6cm, inner sep=3pt},
-        ar/.style={-{Stealth[length=2mm]}, thick, bk}]
-      \node[dml] (req) {change \code{ORDER\_REQUEST}};
-      \node[box, below=of req] (b) {\textbf{B}: RequestFee, TotalFee};
-      \node[box, below=of b] (pay) {PAYMENT = $-$TotalFee};
-      \node[box, below=of pay] (a) {\textbf{A}: Balance = $\sum$ ledger};
-      \node[dml, left=of a] (txn) {change\\\code{TRANSACTION}};
-      \draw[ar] (req) -- (b);
-      \draw[ar] (b) -- (pay);
-      \draw[ar] (pay) -- (a);
-      \draw[ar] (txn) -- (a);
-    \end{tikzpicture}
-    \column{0.42\textwidth}
-    \begin{itemize}\small\setlength{\itemsep}{3mm}
-      \item B: \code{trg\_OrderReq\_*\_Reprice}
-      \item A: \code{trg\_Txn\_*\_SyncBalance}
-      \item A reads the payment B has just written
-      \item Also checks C3 wallet, C4 freeze, C5 limits
+    \column{0.52\textwidth}\centering
+    \includegraphics[width=\linewidth,height=0.38\textheight,keepaspectratio]{figures/drv_order_flow.jpg}\par\vspace{1mm}
+    \includegraphics[width=\linewidth,height=0.16\textheight,keepaspectratio]{figures/op_proof_delivery.jpg}
+    \source{A1 survey: driver app flow, proof of delivery}
+    \column{0.44\textwidth}
+    \textbf{Update}: assign, withdraw, start, complete, cancel, rate
+    \par\vspace{2mm}
+    \textbf{Delete}
+    \begin{itemize}\small\setlength{\itemsep}{1mm}
+      \item only a draft never accepted
+      \item by its customer or a supervisor
+      \item otherwise: history \fd{} cancel instead
     \end{itemize}
   \end{columns}
+  \codedemo{\code{sp\_Order\_UpdateLifecycle}, \code{sp\_Order\_Delete}, life-cycle trigger}{early accept, start, complete, rate; delete draft 101}
 \end{frame}
 
-% =============================================================================
-\begin{frame}[fragile]{§2.3.1 \code{sp\_Order\_SearchDetailed}}
+\begin{frame}{§2.3.1 Search orders}
   \begin{columns}[T]
-    \column{0.58\textwidth}
-\begin{lstlisting}
-SELECT o.OrderID, o.Status, o.TotalFee, …,
-       ca.Name, s.SvcName, c.CityName, da.Name
-  FROM `ORDER` o
-  JOIN CUSTOMER cu ON cu.AccountID = o.CustomerID
-  JOIN ACCOUNT ca  ON ca.AccountID = cu.AccountID
-  JOIN SERVICE s   ON s.CityID = o.CityID
-                  AND s.GroupCode = o.GroupCode
-  JOIN CITY c      ON c.CityID = o.CityID
-  LEFT JOIN ACCOUNT da ON da.AccountID = o.DriverID
- WHERE (p_CityID IS NULL OR o.CityID = p_CityID)
-   AND (p_Status IS NULL OR o.Status = p_Status)
-   AND …
- ORDER BY
-   CASE WHEN p_SortBy = 'FEE_DESC' THEN o.TotalFee END DESC,
-   …, o.CreatedAt DESC;
-\end{lstlisting}
-    \column{0.38\textwidth}
-    \begin{itemize}\small\setlength{\itemsep}{3mm}
+    \column{0.52\textwidth}\centering
+    \includegraphics[width=\linewidth,height=0.34\textheight,keepaspectratio]{figures/pp_order_list.jpg}\par\vspace{1mm}
+    \includegraphics[width=\linewidth,height=0.24\textheight,keepaspectratio]{figures/pp_permissions.jpg}
+    \source{A1 survey: order history, roles and permissions}
+    \column{0.44\textwidth}
+    \begin{itemize}\small\setlength{\itemsep}{2mm}
       \item 5 tables, 7 optional filters
       \item Sort chosen by the user
       \item Each join ends at a key \fd{} one row per order
+      \item Cancel needs a permission (C12)
     \end{itemize}
   \end{columns}
+  \codedemo{\code{sp\_Order\_SearchDetailed}}{filter and sort; bad date range; cancel with and without permission}
 \end{frame}
 
-\begin{frame}[fragile]{§2.3.2 \code{sp\_Service\_RevenueAndDriverKPI}}
+\begin{frame}{§2.3.2 and §2.4 Reports}
   \begin{columns}[T]
-    \column{0.58\textwidth}
-\begin{lstlisting}
-SELECT s.CityID, c.CityName, s.GroupCode, s.SvcName,
-       COUNT(*)                    AS CompletedOrders,
-       COUNT(DISTINCT o.DriverID)  AS ActiveDrivers,
-       SUM(o.TotalFee)             AS GrossRevenue,
-       COALESCE(-SUM(t.Amount), 0) AS PlatformCommission,
-       …
-  FROM SERVICE s
-  JOIN CITY c    ON c.CityID = s.CityID
-  JOIN `ORDER` o ON o.CityID = s.CityID
-                AND o.GroupCode = s.GroupCode
-  LEFT JOIN TRANSACTION t ON t.OrderID = o.OrderID
-                         AND t.TxnType = 'COMMISSION'
- WHERE o.Status = 'COMPLETED' AND …
- GROUP BY s.CityID, c.CityName, s.GroupCode, s.SvcName
-HAVING COUNT(*) >= IFNULL(p_MinCompletedOrders, 0)
-   AND SUM(o.TotalFee) >= IFNULL(p_MinGrossRevenue, 0)
- ORDER BY GrossRevenue DESC;
-\end{lstlisting}
-    \column{0.38\textwidth}
-    \begin{itemize}\small\setlength{\itemsep}{3mm}
-      \item Revenue and drivers per service
-      \item HAVING: minimum orders and revenue
-      \item One commission row per order (key) \fd{} no double counting
+    \column{0.52\textwidth}\centering
+    \includegraphics[width=\linewidth,height=0.56\textheight,keepaspectratio]{figures/fms_vehicle.jpg}
+    \source{A1 survey: fleet management, paper expiry dates}
+    \column{0.44\textwidth}
+    \begin{itemize}\small\setlength{\itemsep}{2mm}
+      \item \textbf{KPI}: revenue per service, GROUP BY + HAVING
+      \item \textbf{Settlement}: cursor over a driver's orders \fd{} net wallet change
+      \item \textbf{Fleet}: cursor over papers \fd{} score, dispatch OK / BLOCKED
     \end{itemize}
   \end{columns}
+  \codedemo{\code{sp\_Service\_RevenueAndDriverKPI}, \code{fn\_CalculateDriverNetSettlement}, \code{fn\_EvaluateFleetCompliance}}{Analytics screen}
 \end{frame}
 
 % =============================================================================
-\begin{frame}[fragile]{§2.4.1 \code{fn\_CalculateDriverNetSettlement}}
-  \begin{columns}[T]
-    \column{0.58\textwidth}
-\begin{lstlisting}
-DECLARE completed_orders CURSOR FOR
-  SELECT o.OrderID, o.TotalFee, o.PaymentMethod, …
-    FROM `ORDER` o JOIN SERVICE s ON …
-   WHERE o.DriverID = p_DriverID
-     AND o.Status = 'COMPLETED' AND …;
-OPEN completed_orders;
-read_orders: LOOP
-  FETCH completed_orders
-   INTO v_order_id, v_fee, v_payment, v_rate;
-  IF v_done THEN LEAVE read_orders; END IF;
-  SELECT -SUM(Amount) INTO v_value FROM TRANSACTION
-   WHERE OrderID = v_order_id AND AccountID = p_DriverID
-     AND TxnType = 'COMMISSION';
-  IF v_payment = 'BALANCE' THEN
-    SET v_earning = v_earning + v_fee;
-  ELSE
-    SET v_cash = v_cash + v_fee;
-  END IF;
-  …
-END LOOP;
-\end{lstlisting}
-    \column{0.38\textwidth}
-    \begin{itemize}\small\setlength{\itemsep}{3mm}
-      \item Cursor, LOOP, IF, query in the loop
-      \item Input: driver, from, to (validated)
-      \item Output: the driver's net wallet change
-    \end{itemize}
-  \end{columns}
-\end{frame}
-
-\begin{frame}[fragile]{§2.4.2 \code{fn\_EvaluateFleetCompliance}}
-  \begin{columns}[T]
-    \column{0.58\textwidth}
-\begin{lstlisting}
-DECLARE fleet_docs CURSOR FOR
-  SELECT d.ExpiryDate
-    FROM VEHICLE v
-    LEFT JOIN VEHICLE_DOC d ON d.PlateNumber = v.PlateNumber
-   WHERE v.OwnerID = p_OwnerID;
-OPEN fleet_docs;
-read_docs: LOOP
-  FETCH fleet_docs INTO v_expiry;
-  IF v_done THEN LEAVE read_docs; END IF;
-  SET v_days = DATEDIFF(v_expiry, p_ReferenceDate);
-  IF v_expiry IS NULL THEN SET v_missing  = v_missing + 1;
-  ELSEIF v_days < 7   THEN SET v_urgent   = v_urgent + 1;
-  ELSEIF v_days <= 14 THEN SET v_alarm    = v_alarm + 1;
-  ELSEIF v_days <= 30 THEN SET v_reminder = v_reminder + 1;
-  ELSE SET v_ok = v_ok + 1;
-  END IF;
-END LOOP;
-SET v_score = GREATEST(0, 100 - 5 * v_reminder
-                            - 15 * v_alarm - 25 * v_urgent);
-\end{lstlisting}
-    \column{0.38\textwidth}
-    \begin{itemize}\small\setlength{\itemsep}{3mm}
-      \item IF chain = A1 alert levels
-      \item Input: owner, reference date
-      \item Output: score and dispatch OK / BLOCKED
-    \end{itemize}
-  \end{columns}
-\end{frame}
-
-% =============================================================================
-\begin{frame}{§3.1 New order and order detail}
-  \begin{columns}[T]
-    \column{0.48\textwidth}\centering
-    \includegraphics[height=0.68\textheight]{figures/app_new_order_error.png}
-    \column{0.5\textwidth}\centering
-    \includegraphics[height=0.68\textheight]{figures/app_order_detail.png}
-  \end{columns}
-  \vspace{2mm}
-  \begin{center}\small Every write calls a §2.1 procedure; database errors are shown as they are.\end{center}
-\end{frame}
-
-\begin{frame}{§3.2 Orders list · §3.3 Analytics}
-  \begin{columns}[T]
-    \column{0.5\textwidth}\centering
-    \includegraphics[height=0.7\textheight]{figures/app_orders.png}\par
-    {\small Search, sort, update, delete via §2.3.1}
-    \column{0.48\textwidth}\centering
-    \includegraphics[height=0.7\textheight]{figures/app_analytics.png}\par
-    {\small KPI procedure and both functions}
-  \end{columns}
-\end{frame}
-
-% =============================================================================
-\begin{frame}{Live demo}
-  \begin{enumerate}\setlength{\itemsep}{2.5mm}
-    \item Create an order, then break C1, C2, C13
-    \item Add requests: fee, payment and wallet follow
-    \item Drivers refused by the C8 trigger
-    \item Accept, start, complete, rate, delete a draft
-    \item Search, sort, cancel with refund
-    \item KPI report, settlement, fleet compliance
-  \end{enumerate}
-\end{frame}
-
 \begin{frame}{Summary}
   \begin{itemize}\setlength{\itemsep}{2.5mm}
     \item[\yes] 23 tables in BCNF or guarded 2NF; \code{CHECK} before triggers
@@ -641,7 +414,28 @@ SET v_score = GREATEST(0, 100 - 5 * v_reminder
   \end{tabularx}
 \end{frame}
 
-\begin{frame}{Appendix B: where each A1 rule is enforced}
+\begin{frame}{Appendix B: normal forms and enforcement}
+  \small\setlength{\tabcolsep}{5pt}
+  \begin{tabularx}{\linewidth}{@{}L P{4.4cm} l@{}}
+    \toprule
+    Relations & Keys & Form\\
+    \midrule
+    ACCOUNT, PARTNER, DRIVER, VEHICLE, CITY, PATH\_POINT & several, PK + UNIQUE & \good\\
+    OWNER, STAFF, PROMOTION, SERVICE, OPERATION, VEHICLE\_DOC, ORDER\_ITEM, … & one key & \good\\
+    STAFF\_PERMISSION, PARTNER\_ROLE, ROLE\_PERMISSION & all-key & \good\\
+    TRANSACTION & TxnID + 2 conditional keys & \good\\
+    \midrule
+    \rowcolor{soft} ORDER, CUSTOMER & non-key FDs kept & 2NF\\
+    \bottomrule
+  \end{tabularx}
+  \vspace{5mm}
+  \begin{itemize}\small
+    \item One row \fd{} \code{CHECK} (65) · keys \fd{} \code{PRIMARY KEY}, \code{UNIQUE}
+    \item Conditional keys \fd{} \code{UNIQUE} on an expression · other rows or tables \fd{} triggers
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Appendix C: where each A1 rule is enforced}
   \scriptsize\setlength{\tabcolsep}{4pt}
   \begin{tabularx}{\linewidth}{@{}l P{6cm} L@{}}
     \toprule
@@ -664,21 +458,170 @@ SET v_score = GREATEST(0, 100 - 5 * v_reminder
   \end{tabularx}
 \end{frame}
 
-\begin{frame}{Appendix C: backup screens (1/2)}
+% ------------------------------------------------------------- backup code
+\begin{frame}[fragile]{Appendix D: code · \code{sp\_Order\_Create}}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7.9}{9.2}\selectfont]
+IF v_drops < 1 OR v_drops > v_max_stops THEN
+  CALL _raise(CONCAT('[C1_Route] Service ', p_CityID,
+    '/', p_GroupCode, ' allows 1 to ', v_max_stops,
+    ' drop-offs; got ', v_drops, '.'));
+END IF;
+…
+SET v_distance_fee = ROUND(v_base + v_per_km * v_distance);
+SET v_stop_fee     = v_stop_unit * (v_drops - 1);
+SET v_discount     = _promo_discount(v_promo,
+                       v_distance_fee + v_stop_fee);
+SET v_total = v_distance_fee + v_stop_fee - v_discount;
+IF p_PaymentMethod = 'BALANCE' THEN
+  CALL _assert_wallet(p_CustomerID, v_total, 0);
+END IF;
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Appendix D: code · C8 trigger}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7.9}{9.2}\selectfont]
+CREATE TRIGGER trg_Order_BeforeUpdate_DriverEligibility
+BEFORE UPDATE ON `ORDER` FOR EACH ROW
+BEGIN
+  DECLARE v_new_assignment BOOLEAN;
+  IF NEW.Status IN ('ACCEPTED', 'IN_PROCESS') THEN
+    SET v_new_assignment =
+          OLD.Status NOT IN ('ACCEPTED', 'IN_PROCESS')
+       OR NOT (OLD.DriverID <=> NEW.DriverID);
+    IF v_new_assignment OR NEW.Weight <> OLD.Weight
+       OR NEW.CityID <> OLD.CityID
+       OR NEW.GroupCode <> OLD.GroupCode THEN
+      CALL _assert_driver_eligibility(NEW.DriverID,
+        OLD.OrderID, NEW.OrderID, NEW.Weight,
+        NEW.CityID, NEW.GroupCode, v_new_assignment);
+    END IF;
+  END IF;
+END
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Appendix D: code · \code{sp\_Order\_SearchDetailed}}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7.9}{9.2}\selectfont]
+SELECT o.OrderID, o.Status, o.TotalFee, …,
+       ca.Name, s.SvcName, c.CityName, da.Name
+  FROM `ORDER` o
+  JOIN CUSTOMER cu ON cu.AccountID = o.CustomerID
+  JOIN ACCOUNT ca  ON ca.AccountID = cu.AccountID
+  JOIN SERVICE s   ON s.CityID = o.CityID
+                  AND s.GroupCode = o.GroupCode
+  JOIN CITY c      ON c.CityID = o.CityID
+  LEFT JOIN ACCOUNT da ON da.AccountID = o.DriverID
+ WHERE (p_CityID IS NULL OR o.CityID = p_CityID)
+   AND (p_Status IS NULL OR o.Status = p_Status)
+   AND …
+ ORDER BY
+   CASE WHEN p_SortBy = 'FEE_DESC' THEN o.TotalFee END DESC,
+   …, o.CreatedAt DESC;
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Appendix D: code · \code{sp\_Service\_RevenueAndDriverKPI}}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7.9}{9.2}\selectfont]
+SELECT s.CityID, c.CityName, s.GroupCode, s.SvcName,
+       COUNT(*)                    AS CompletedOrders,
+       COUNT(DISTINCT o.DriverID)  AS ActiveDrivers,
+       SUM(o.TotalFee)             AS GrossRevenue,
+       COALESCE(-SUM(t.Amount), 0) AS PlatformCommission,
+       …
+  FROM SERVICE s
+  JOIN CITY c    ON c.CityID = s.CityID
+  JOIN `ORDER` o ON o.CityID = s.CityID
+                AND o.GroupCode = s.GroupCode
+  LEFT JOIN TRANSACTION t ON t.OrderID = o.OrderID
+                         AND t.TxnType = 'COMMISSION'
+ WHERE o.Status = 'COMPLETED' AND …
+ GROUP BY s.CityID, c.CityName, s.GroupCode, s.SvcName
+HAVING COUNT(*) >= IFNULL(p_MinCompletedOrders, 0)
+   AND SUM(o.TotalFee) >= IFNULL(p_MinGrossRevenue, 0)
+ ORDER BY GrossRevenue DESC;
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Appendix D: code · \code{fn\_CalculateDriverNetSettlement}}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7.9}{9.2}\selectfont]
+DECLARE completed_orders CURSOR FOR
+  SELECT o.OrderID, o.TotalFee, o.PaymentMethod, …
+    FROM `ORDER` o JOIN SERVICE s ON …
+   WHERE o.DriverID = p_DriverID
+     AND o.Status = 'COMPLETED' AND …;
+OPEN completed_orders;
+read_orders: LOOP
+  FETCH completed_orders
+   INTO v_order_id, v_fee, v_payment, v_rate;
+  IF v_done THEN LEAVE read_orders; END IF;
+  SELECT -SUM(Amount) INTO v_value FROM TRANSACTION
+   WHERE OrderID = v_order_id AND AccountID = p_DriverID
+     AND TxnType = 'COMMISSION';
+  IF v_payment = 'BALANCE' THEN
+    SET v_earning = v_earning + v_fee;
+  ELSE
+    SET v_cash = v_cash + v_fee;
+  END IF;
+  …
+END LOOP;
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Appendix D: code · \code{fn\_EvaluateFleetCompliance}}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7.9}{9.2}\selectfont]
+DECLARE fleet_docs CURSOR FOR
+  SELECT d.ExpiryDate
+    FROM VEHICLE v
+    LEFT JOIN VEHICLE_DOC d ON d.PlateNumber = v.PlateNumber
+   WHERE v.OwnerID = p_OwnerID;
+OPEN fleet_docs;
+read_docs: LOOP
+  FETCH fleet_docs INTO v_expiry;
+  IF v_done THEN LEAVE read_docs; END IF;
+  SET v_days = DATEDIFF(v_expiry, p_ReferenceDate);
+  IF v_expiry IS NULL THEN SET v_missing  = v_missing + 1;
+  ELSEIF v_days < 7   THEN SET v_urgent   = v_urgent + 1;
+  ELSEIF v_days <= 14 THEN SET v_alarm    = v_alarm + 1;
+  ELSEIF v_days <= 30 THEN SET v_reminder = v_reminder + 1;
+  ELSE SET v_ok = v_ok + 1;
+  END IF;
+END LOOP;
+SET v_score = GREATEST(0, 100 - 5 * v_reminder
+                            - 15 * v_alarm - 25 * v_urgent);
+\end{lstlisting}
+\end{frame}
+
+% ------------------------------------------------------------- backup screens
+\begin{frame}{Appendix E: screens · §3.1 New order and order detail}
   \begin{columns}[T]
-    \column{0.5\textwidth}\centering
-    \includegraphics[height=0.7\textheight]{figures/app_c8_error.png}\par
-    {\small C8 trigger refuses driver \#9}
     \column{0.48\textwidth}\centering
-    \includegraphics[height=0.7\textheight]{figures/app_driver_account.png}\par
-    {\small Driver account with both functions}
+    \includegraphics[height=0.74\textheight]{figures/app_new_order_error.png}
+    \column{0.5\textwidth}\centering
+    \includegraphics[height=0.74\textheight]{figures/app_order_detail.png}
   \end{columns}
 \end{frame}
 
-\begin{frame}{Appendix C: backup screens (2/2)}
+\begin{frame}{Appendix E: screens · §3.2 Orders · §3.3 Analytics}
+  \begin{columns}[T]
+    \column{0.5\textwidth}\centering
+    \includegraphics[height=0.74\textheight]{figures/app_orders.png}
+    \column{0.48\textwidth}\centering
+    \includegraphics[height=0.74\textheight]{figures/app_analytics.png}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Appendix E: screens · C8 refusal and driver account}
+  \begin{columns}[T]
+    \column{0.5\textwidth}\centering
+    \includegraphics[height=0.66\textheight]{figures/app_c8_error.png}
+    \column{0.48\textwidth}\centering
+    \includegraphics[height=0.62\textheight]{figures/app_driver_account.png}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Appendix E: screens · Drivers}
   \centering
-  \includegraphics[height=0.72\textheight]{figures/app_drivers.png}\par
-  {\small Drivers: status, verification, wallet, papers}
+  \includegraphics[height=0.72\textheight]{figures/app_drivers.png}
 \end{frame}
 
 \end{document}

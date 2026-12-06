@@ -26,9 +26,9 @@ DELIMITER ;
 -- ---------------------------------------------------------------------------
 SELECT Balance AS cust1_balance_before FROM CUSTOMER WHERE AccountID = 1;
 CALL sp_Order_Create(1, 'SGN', 'BIKE', 'BALANCE', 6.5, 5, 'AHA50', NULL,
-  '268 Ly Thuong Kiet, District 10', 'Nguyễn Minh Anh', '0901000001',
-  '[{"address":"1 Vo Van Ngan, Thu Duc","name":"Trần Văn Bình","mobile":"0909111222","cod":150000},
-    {"address":"9 Truong Sa, Binh Thanh","name":"Lâm Quốc Việt","mobile":"0909111007","cod":0}]');
+  '268 Ly Thuong Kiet, District 10', 'Nguyen Minh Anh', '0901000001',
+  '[{"address":"1 Vo Van Ngan, Thu Duc","name":"Tran Van Binh","mobile":"0909111222","cod":150000},
+    {"address":"9 Truong Sa, Binh Thanh","name":"Lam Quoc Viet","mobile":"0909111007","cod":0}]');
 SET @new_id = (SELECT MAX(OrderID) FROM `ORDER`);
 SELECT OrderID, Status, DistanceFee, StopFee, Discount, TotalFee FROM `ORDER` WHERE OrderID = @new_id;
 SELECT SeqNo, TrackingNumber, ContactName, COD FROM PATH_POINT WHERE OrderID = @new_id;

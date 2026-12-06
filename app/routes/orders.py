@@ -21,6 +21,7 @@ import db
 bp = Blueprint("orders", __name__)
 
 STATUSES = ("IDLE", "ASSIGNING", "ACCEPTED", "IN_PROCESS", "COMPLETED", "CANCELLED")
+OPEN = ("IDLE", "ASSIGNING")   # waiting for a driver
 PAYMENTS = ("BALANCE", "CASH", "CASH_BY_RECIPIENT")
 SORTS = {
     "CREATED_DESC": "Newest first",
@@ -82,10 +83,19 @@ def _is_customer() -> bool:
     return g.user["type"] == "CUSTOMER"
 
 
+def _may_see(order: dict) -> bool:
+    """A customer sees their own orders; a driver sees open orders and their own; staff see all."""
+    if _is_customer():
+        return order["CustomerID"] == g.user["id"]
+    if g.user["type"] == "DRIVER":
+        return order["Status"] in OPEN or order["DriverID"] == g.user["id"]
+    return True
+
+
 def _visible(order_id: int) -> bool:
     """The order still exists and the signed-in account may open it."""
-    rows = db.query("SELECT CustomerID FROM `ORDER` WHERE OrderID = %s", order_id)
-    return bool(rows) and (not _is_customer() or rows[0]["CustomerID"] == g.user["id"])
+    rows = db.query("SELECT CustomerID, DriverID, Status FROM `ORDER` WHERE OrderID = %s", order_id)
+    return bool(rows) and _may_see(rows[0])
 
 
 def _wallet() -> dict | None:
@@ -95,11 +105,10 @@ def _wallet() -> dict | None:
     return db.query("SELECT Balance, CreditLimit FROM CUSTOMER WHERE AccountID = %s", g.user["id"])[0]
 
 
-def _promotions() -> list[dict]:
-    return db.query(
-        "SELECT PromoCode, DiscountType, DiscountValue, MaxDiscount, ValidTo,"
-        " NOW() BETWEEN ValidFrom AND ValidTo AS Active FROM PROMOTION ORDER BY Active DESC, PromoCode"
-    )
+def _promo(value: str | None) -> str | None:
+    """The code the customer typed; MySQL reports an unknown or expired code (C13)."""
+    code = _text(value)
+    return code.upper() if code else None
 
 
 # --------------------------------------------------------------------------- §3.2 list
@@ -115,6 +124,8 @@ def list_orders():
     f["sort"] = f["sort"] if f["sort"] in SORTS else "CREATED_DESC"
     if _is_customer():
         f["phone"] = g.user["phone"]   # phone numbers are unique: only this customer's orders
+    elif g.user["type"] == "DRIVER":
+        f["phone"] = ""                # drivers do not search customers
     rows = []
     try:
         rows = db.call_proc(
@@ -126,7 +137,7 @@ def list_orders():
         flash(str(err), "danger")
     return render_template(
         "orders_list.html",
-        rows=rows, f=f, statuses=STATUSES, payments=PAYMENTS, sorts=SORTS,
+        rows=[o for o in rows if _may_see(o)], f=f, statuses=STATUSES, payments=PAYMENTS, sorts=SORTS,
         cities=db.query("SELECT CityID, CityName FROM CITY ORDER BY CityName"),
         wallet=_wallet(),
     )
@@ -154,7 +165,7 @@ def new_order():
                 "sp_Order_Create",
                 g.user["id"], city or None, group or None, form.get("payment_method"),
                 None, _float(form.get("weight")),   # distance: estimated by MySQL from the addresses
-                _text(form.get("promo_code")), _datetime(form.get("scheduled_at")),
+                _promo(form.get("promo_code")), _datetime(form.get("scheduled_at")),
                 _text(form.get("pickup_address")), _text(form.get("pickup_name")), _text(form.get("pickup_mobile")),
                 json.dumps(dropoffs, ensure_ascii=False),
             )[0]
@@ -169,7 +180,7 @@ def new_order():
 
     return render_template(
         "order_new.html",
-        form=form, dropoffs=dropoffs, payments=PAYMENTS, promotions=_promotions(),
+        form=form, dropoffs=dropoffs, payments=PAYMENTS,
         wallet=_wallet(),
         services=db.query(
             "SELECT s.CityID, s.GroupCode, s.SvcName, s.BaseFee, s.PerKmFee, s.StopFee, s.MaxStops, s.MaxCOD"
@@ -199,14 +210,13 @@ def order_detail(order_id: int):
         flash(f"Order #{order_id} not found.", "warning")
         return redirect(url_for("orders.list_orders"))
     order = found[0]
-    if _is_customer() and order["CustomerID"] != g.user["id"]:
-        flash(f"Order #{order_id} is not yours.", "warning")
+    if not _may_see(order):
+        flash(f"Order #{order_id} is not available to you.", "warning")
         return redirect(url_for("orders.list_orders"))
     return render_template(
         "order_detail.html",
         o=order,
         editable=order["Status"] in ("IDLE", "ASSIGNING") and order["CustomerID"] == g.user["id"],
-        promotions=_promotions(),
         points=db.query(
             "SELECT * FROM PATH_POINT WHERE OrderID = %s ORDER BY SeqNo",
             order_id,
@@ -246,7 +256,7 @@ def edit_order(order_id: int):
         "sp_Order_UpdateDetails",
         order_id, g.user["id"],
         None, _float(form.get("weight")),   # NULL keeps the route's distance
-        _text(form.get("promo_code")), _datetime(form.get("scheduled_at")),
+        _promo(form.get("promo_code")), _datetime(form.get("scheduled_at")),
         json.dumps(requests),
         success=f"Order #{order_id} updated.",
     )

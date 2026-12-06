@@ -3,38 +3,12 @@
 -- Source: A1 report §7 mapping (23 relations) + semantic constraints C1–C13.
 -- Every rule that only needs the current row is a CHECK here (A2 §1 note);
 -- cross-row / cross-table rules live in 03_programmability.sql (procs + triggers).
--- Assumes database ahamove_a2 already exists; reset_demo creates it.
+-- Running this file recreates the database from scratch; then load 02 and 03.
 -- =============================================================================
 
+DROP DATABASE IF EXISTS ahamove_a2;
+CREATE DATABASE ahamove_a2;
 USE ahamove_a2;
-
-SET NAMES utf8mb4;
-SET FOREIGN_KEY_CHECKS = 0;
-
--- Drop in reverse dependency order (safe re-run)
-DROP TABLE IF EXISTS PROOF_PHOTO;
-DROP TABLE IF EXISTS ORDER_ITEM;
-DROP TABLE IF EXISTS ORDER_REQUEST;
-DROP TABLE IF EXISTS TRANSACTION;
-DROP TABLE IF EXISTS PATH_POINT;
-DROP TABLE IF EXISTS `ORDER`;
-DROP TABLE IF EXISTS OPERATION;
-DROP TABLE IF EXISTS SERVICE_REQUEST;
-DROP TABLE IF EXISTS SERVICE;
-DROP TABLE IF EXISTS VEHICLE_DOC;
-DROP TABLE IF EXISTS VEHICLE;
-DROP TABLE IF EXISTS ROLE_PERMISSION;
-DROP TABLE IF EXISTS PARTNER_ROLE;
-DROP TABLE IF EXISTS DRIVER;
-DROP TABLE IF EXISTS STAFF_PERMISSION;
-DROP TABLE IF EXISTS STAFF;
-DROP TABLE IF EXISTS PARTNER;
-DROP TABLE IF EXISTS CUSTOMER;
-DROP TABLE IF EXISTS ACCOUNT;
-DROP TABLE IF EXISTS OWNER;
-DROP TABLE IF EXISTS PROMOTION;
-DROP TABLE IF EXISTS SPECIAL_REQUEST;
-DROP TABLE IF EXISTS CITY;
 
 -- =============================================================================
 -- Tier 1 — Independent lookups & roots
@@ -571,7 +545,5 @@ CREATE TABLE TRANSACTION (
   UNIQUE KEY uk_txn_cod_point (OrderID, SeqNo),
   UNIQUE KEY uk_txn_order_type ((CASE WHEN TxnType <> 'COD' THEN OrderID END), TxnType)
 );
-
-SET FOREIGN_KEY_CHECKS = 1;
 
 SELECT '01_schema.sql loaded' AS notice;

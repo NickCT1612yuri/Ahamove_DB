@@ -11,7 +11,7 @@
 
 ## Phần 0: Functional Dependency (thầy nói sẽ hỏi nhiều nhất)
 
-Phân tích đầy đủ từng bảng: [FD_analysis.md](FD_analysis.md). Slide tương ứng: 6–12 và phụ lục A. **Cả 5 người** phải trả lời được phần này; D trả lời chính.
+Phân tích đầy đủ từng bảng: [FD_analysis.md](FD_analysis.md). Slide tương ứng: 7–10 và phụ lục A. **Cả 5 người** phải trả lời được phần này; D trả lời chính.
 
 **F1. FD là gì? Cho một ví dụ trong hệ thống.**
 `X → Y` nghĩa là hai bộ bất kỳ trùng nhau trên X thì phải trùng nhau trên Y. FD đến từ **luật nghiệp vụ**, không phải từ dữ liệu đang có. Ví dụ A1 ghi rõ: trong OPERATION, `(DriverID, CityID, GroupCode) → PlateNumber` (với một dịch vụ, mỗi tài xế dùng đúng một xe).

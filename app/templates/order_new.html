@@ -27,7 +27,7 @@
           <div class="col-md-5">
             <label class="form-label" for="payment">Payment</label>
             <select class="form-select" id="payment" name="payment_method" required>
-              {% for p in payments %}<option {{ 'selected' if form.get('payment_method') == p }}>{{ p }}</option>{% endfor %}
+              {% for p in payments %}<option value="{{ p }}" {{ 'selected' if form.get('payment_method') == p }}>{{ payment_labels[p] }}</option>{% endfor %}
             </select>
           </div>
           <div class="col-6 col-md-6">
@@ -38,15 +38,8 @@
           </div>
           <div class="col-md-6">
             <label class="form-label" for="promo">Promotion</label>
-            <select class="form-select" id="promo" name="promo_code">
-              <option value="">No promotion</option>
-              {% for p in promotions %}
-                <option value="{{ p.PromoCode }}" {{ 'selected' if form.get('promo_code') == p.PromoCode }}>
-                  {{ p.PromoCode }} · {{ p.DiscountValue|int ~ '%' if p.DiscountType == 'PERCENTAGE' else p.DiscountValue|vnd }}
-                  (max {{ p.MaxDiscount|vnd }}){{ '' if p.Active else ' · expired' }}
-                </option>
-              {% endfor %}
-            </select>
+            <input class="form-control text-uppercase" id="promo" name="promo_code" maxlength="30"
+                   autocomplete="off" placeholder="Optional, e.g. AHA50" value="{{ form.get('promo_code', '') }}">
           </div>
           <div class="col-md-6">
             <label class="form-label" for="scheduled">Schedule pick-up <span class="text-secondary">(optional)</span></label>
@@ -70,13 +63,13 @@
           <div class="col-md-6">
             <label class="form-label" for="pickup-name">Contact name</label>
             <input class="form-control" id="pickup-name" name="pickup_name" maxlength="100" required
-                   value="{{ form.get('pickup_name', '') }}">
+                   value="{{ form.get('pickup_name', user.name) }}">
             <div class="invalid-feedback">Required.</div>
           </div>
           <div class="col-md-6">
             <label class="form-label" for="pickup-mobile">Mobile</label>
             <input class="form-control" id="pickup-mobile" name="pickup_mobile" required pattern="0[0-9]{9}"
-                   inputmode="tel" maxlength="10" placeholder="0901234567" value="{{ form.get('pickup_mobile', '') }}">
+                   inputmode="tel" maxlength="10" placeholder="0901234567" value="{{ form.get('pickup_mobile', user.phone) }}">
             <div class="invalid-feedback">10 digits starting with 0.</div>
           </div>
         </div>

@@ -19,7 +19,7 @@ Bài toán là Ahamove (giao hàng). Lược đồ lấy từ A1: 23 quan hệ, 
 sql/01_schema.sql          §1.1  23 bảng + PK/FK/UNIQUE/CHECK
 sql/02_seed.sql            §1.2  dữ liệu mẫu (>= 5 dòng/bảng)
 sql/03_programmability.sql §2    procedure, trigger, function
-sql/reset_demo.sh                tạo lại DB từ 3 file trên
+sql/reset_demo.sh                nạp lại 3 file trên (01 tự xoá và tạo lại DB)
 tests/*.sql + run_all.sh         kịch bản kiểm thử, in PASS/FAIL
 app/                       §3    web Flask gọi các procedure/function
 presentation/                    slide thuyết trình (Beamer, nộp kèm)
@@ -509,8 +509,8 @@ Xem thêm `tests/test_2_4_1_driver_settlement.sql` và `tests/test_2_4_2_fleet_c
   | Vai trò | Thấy | Làm được |
   |---|---|---|
   | CUSTOMER | Chỉ đơn của mình. Trang danh sách truyền SĐT của chính khách vào tham số lọc SĐT của `sp_Order_SearchDetailed`; SĐT là UNIQUE nên chỉ ra đơn của khách đó. | Tạo đơn, sửa, thêm/bỏ yêu cầu đặc biệt, huỷ, xoá, đánh giá |
-  | DRIVER | Mọi đơn (để tìm đơn nhận); đơn của mình được tô màu | Nhận đơn (trigger C8 kiểm tra), bắt đầu, hoàn thành, rút đơn của mình; bật/tắt ONLINE |
-  | STAFF | Mọi đơn, lọc được theo SĐT khách; trang **Drivers**; **Analytics** | Huỷ (cần quyền CANCEL_ORDER + lý do), xoá (cần SUPERVISE_ORDER) |
+  | DRIVER | Đơn đang chờ nhận (IDLE/ASSIGNING) và đơn của chính mình; không có ô lọc SĐT khách; mở đơn của tài xế khác bị chuyển về danh sách | Nhận đơn (trigger C8 kiểm tra), bắt đầu, hoàn thành, rút đơn của mình; bật/tắt ONLINE |
+  | STAFF | Mọi đơn, lọc được theo SĐT khách (chỉ STAFF thấy ô này); trang **Drivers**; **Analytics** | Huỷ (cần quyền CANCEL_ORDER + lý do), xoá (cần SUPERVISE_ORDER) |
 
   Tài xế không có nút "Decline". Thiết kế A1 không có thao tác từ chối đơn: tài xế không muốn thì không bấm Accept. Thao tác gần nhất là **Withdraw**: rút đơn sau khi đã nhận; rút 5 lần thì hệ thống tự huỷ đơn (C7).
 
@@ -520,13 +520,13 @@ Xem thêm `tests/test_2_4_1_driver_settlement.sql` và `tests/test_2_4_2_fleet_c
 
 - **New order** (`/orders/new`, template `order_new.html`):
   - Chỉ khách hàng mới mở được trang này; đơn được tạo cho chính khách đang đăng nhập, trang hiện số dư ví.
-  - Chọn dịch vụ bằng combo box, nhập kg (**không nhập km**: MySQL ước tính từ địa chỉ), chọn mã khuyến mãi, giờ hẹn (date-time picker), điểm lấy hàng.
+  - Chọn dịch vụ bằng combo box, nhập kg (**không nhập km**: MySQL ước tính từ địa chỉ), **tự gõ mã khuyến mãi** (mã không tồn tại/hết hạn thì DB báo `[C13_Promo]`), hình thức thanh toán hiển thị tên dễ hiểu (Wallet balance / Cash by sender / Cash by recipient), giờ hẹn (date-time picker), điểm lấy hàng (tên, SĐT tự điền sẵn của khách, sửa được).
   - Thêm/bớt điểm giao bằng nút **+ Add drop-off**; JS gom các dòng thành JSON.
   - Gọi `sp_Order_Create`.
   - Có kiểm tra ở trình duyệt (`required`, `pattern` SĐT, `min`) để báo lỗi sớm. Phía DB vẫn kiểm tra lại toàn bộ.
   - Khi gặp lỗi, form giữ nguyên dữ liệu đã nhập.
 - **Order detail** (`/orders/<id>`, template `order_detail.html`):
-  - Khách hàng không xem được đơn của người khác.
+  - Khách hàng không xem được đơn của người khác; tài xế chỉ xem được đơn đang chờ nhận hoặc đơn của mình.
   - **Sửa:** form Edit details gọi `sp_Order_UpdateDetails` (chỉ hiện cho khách của đơn).
   - **Yêu cầu đặc biệt:** nằm ngay trong form Edit details (mỗi yêu cầu một ô số lượng, 0 = không có), cùng gọi `sp_Order_UpdateDetails`; trigger §2.2.2 tính lại phí.
   - **Nút hành động theo vai trò + trạng thái:** Accept / Withdraw / Start / Complete / Cancel / Rate, gọi `sp_Order_UpdateLifecycle`.
@@ -539,7 +539,7 @@ Xem thêm `tests/test_2_4_1_driver_settlement.sql` và `tests/test_2_4_2_fleet_c
 
 - **Bộ lọc = tham số của `sp_Order_SearchDetailed`:**
   - combo box: thành phố, trạng thái, hình thức thanh toán, cách sắp xếp;
-  - textbox: SĐT khách (với khách hàng thì cố định là SĐT của chính họ);
+  - textbox: SĐT khách (chỉ STAFF thấy; với khách hàng thì cố định là SĐT của chính họ);
   - date picker: từ ngày / đến ngày.
 - **Kết quả:** bảng có badge màu theo trạng thái và số tiền định dạng ₫.
 - **Thao tác ngay trên từng dòng** (đề yêu cầu "updating and deleting data directly from the list"):
@@ -605,10 +605,9 @@ cd app && ../venv/bin/python run.py    # mở http://127.0.0.1:5000
 
 1. Mở kết nối `127.0.0.1:3306`, user `root`.
 2. **File → Open SQL Script**, rồi bấm ⚡ (Execute) cho từng file, **đúng thứ tự**:
-   1. `sql/reset_demo.sql`: xoá và tạo lại database `ahamove_a2`.
-   2. `sql/01_schema.sql`: bảng + ràng buộc (§1.1).
-   3. `sql/02_seed.sql`: dữ liệu mẫu (§1.2).
-   4. `sql/03_programmability.sql`: procedure, trigger, function (§2).
+   1. `sql/01_schema.sql`: xoá và tạo lại database `ahamove_a2`, rồi tạo bảng + ràng buộc (§1.1).
+   2. `sql/02_seed.sql`: dữ liệu mẫu (§1.2).
+   3. `sql/03_programmability.sql`: procedure, trigger, function (§2).
 
    Mỗi file đã có sẵn `USE ahamove_a2;` nên không cần chọn schema trước.
 3. **Vì sao seed phải chạy trước trigger:** dữ liệu mẫu mô tả các đơn *đang dở dang*. Ví dụ đơn 103 đã ACCEPTED bởi tài xế 7, và tài xế 7 đang BUSY. Nếu trigger C8 có trước thì nó coi đây là lượt nhận đơn mới và chặn lại. Đã thử: thứ tự 01 → 03 → 02 báo lỗi `[C8_Eligibility] Driver #7, Order #103: driver must be ONLINE to accept.` Các INSERT viết thêm **sau** file 03 sẽ đi qua trigger, nên rất hợp để demo trigger.

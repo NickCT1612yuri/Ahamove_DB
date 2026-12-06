@@ -17,7 +17,6 @@
 -- =============================================================================
 
 USE ahamove_a2;
-SET NAMES utf8mb4;
 
 -- -----------------------------------------------------------------------------
 -- Catalogue: CITY, SERVICE, SPECIAL_REQUEST, SERVICE_REQUEST, PROMOTION
@@ -68,24 +67,24 @@ INSERT INTO PROMOTION (PromoCode, DiscountType, DiscountValue, MaxDiscount, Fund
 -- Accounts: ACCOUNT, CUSTOMER, STAFF, STAFF_PERMISSION
 -- -----------------------------------------------------------------------------
 INSERT INTO ACCOUNT (AccountID, PhoneNumber, Email, Name, AccountStatus, AccountType) VALUES
-(1,  '0901000001', 'minhanh.nguyen@example.com', 'Nguyễn Minh Anh',          'ACTIVE', 'CUSTOMER'),
-(2,  '0901000002', 'thuha.tran@example.com',     'Trần Thu Hà',              'ACTIVE', 'CUSTOMER'),
+(1,  '0901000001', 'minhanh.nguyen@example.com', 'Nguyen Minh Anh',          'ACTIVE', 'CUSTOMER'),
+(2,  '0901000002', 'thuha.tran@example.com',     'Tran Thu Ha',              'ACTIVE', 'CUSTOMER'),
 (3,  '0901000003', 'ops@coffeehouse.example.com', 'The Coffee House (API)',  'ACTIVE', 'CUSTOMER'),
 (4,  '0901000004', 'ops@pharmacity.example.com', 'Pharmacity (API)',         'ACTIVE', 'CUSTOMER'),
-(5,  '0901000005', 'nam.le@coffeehouse.example.com', 'Lê Hoàng Nam',         'ACTIVE', 'CUSTOMER'),
-(16, '0901000016', 'ops@bhx.example.com',        'Bách Hóa Xanh (API)',      'ACTIVE', 'CUSTOMER'),
+(5,  '0901000005', 'nam.le@coffeehouse.example.com', 'Le Hoang Nam',         'ACTIVE', 'CUSTOMER'),
+(16, '0901000016', 'ops@bhx.example.com',        'Bach Hoa Xanh (API)',      'ACTIVE', 'CUSTOMER'),
 (17, '0901000017', 'ops@fahasa.example.com',     'Fahasa (API)',             'ACTIVE', 'CUSTOMER'),
 (18, '0901000018', 'ops@tikinow.example.com',    'TikiNow (API)',            'ACTIVE', 'CUSTOMER'),
-(6,  '0902000006', 'duc.pham@example.com',       'Phạm Văn Đức',             'ACTIVE', 'DRIVER'),
-(7,  '0902000007', 'long.vo@example.com',        'Võ Thành Long',            'ACTIVE', 'DRIVER'),
-(8,  '0902000008', 'bao.dang@example.com',       'Đặng Quốc Bảo',            'ACTIVE', 'DRIVER'),
-(9,  '0902000009', 'tuan.bui@example.com',       'Bùi Minh Tuấn',            'ACTIVE', 'DRIVER'),
-(10, '0902000010', 'khang.huynh@example.com',    'Huỳnh Gia Khang',          'ACTIVE', 'DRIVER'),
-(11, '0903000011', 'tam.ly@ahamove.example.com', 'Lý Thanh Tâm',             'ACTIVE', 'STAFF'),
-(12, '0903000012', 'ngoc.ngo@ahamove.example.com', 'Ngô Bảo Ngọc',           'ACTIVE', 'STAFF'),
-(13, '0903000013', 'yen.do@ahamove.example.com', 'Đỗ Hải Yến',               'ACTIVE', 'STAFF'),
+(6,  '0902000006', 'duc.pham@example.com',       'Pham Van Duc',             'ACTIVE', 'DRIVER'),
+(7,  '0902000007', 'long.vo@example.com',        'Vo Thanh Long',            'ACTIVE', 'DRIVER'),
+(8,  '0902000008', 'bao.dang@example.com',       'Dang Quoc Bao',            'ACTIVE', 'DRIVER'),
+(9,  '0902000009', 'tuan.bui@example.com',       'Bui Minh Tuan',            'ACTIVE', 'DRIVER'),
+(10, '0902000010', 'khang.huynh@example.com',    'Huynh Gia Khang',          'ACTIVE', 'DRIVER'),
+(11, '0903000011', 'tam.ly@ahamove.example.com', 'Ly Thanh Tam',             'ACTIVE', 'STAFF'),
+(12, '0903000012', 'ngoc.ngo@ahamove.example.com', 'Ngo Bao Ngoc',           'ACTIVE', 'STAFF'),
+(13, '0903000013', 'yen.do@ahamove.example.com', 'Do Hai Yen',               'ACTIVE', 'STAFF'),
 (14, '0903000014', 'huy.phan@ahamove.example.com', 'Phan Quang Huy',         'ACTIVE', 'STAFF'),
-(15, '0903000015', 'linh.trinh@ahamove.example.com', 'Trịnh Mai Linh',       'ACTIVE', 'STAFF');
+(15, '0903000015', 'linh.trinh@ahamove.example.com', 'Trinh Mai Linh',       'ACTIVE', 'STAFF');
 
 -- Balance starts at 0 and is synchronised from TRANSACTION at the end (C11).
 -- Partner links are set after PARTNER exists (CUSTOMER <-> PARTNER FK cycle).
@@ -242,27 +241,27 @@ INSERT INTO `ORDER` (
   NULL, NULL, NULL, 0, NULL, NULL, '2026-11-20 08:40:00', '2026-11-20 10:30:00');
 
 INSERT INTO PATH_POINT (OrderID, SeqNo, TrackingNumber, Address, Lat, Lng, ContactName, ContactMobile, COD, PointStatus) VALUES
-(101, 0, NULL,      '268 Ly Thuong Kiet, District 10',      10.7726, 106.6579, 'Nguyễn Minh Anh', '0901000001',      0, 'PENDING'),
-(101, 1, 'AH101-1', '1 Vo Van Ngan, Thu Duc',               10.8505, 106.7719, 'Trần Văn Bình',   '0909111222',      0, 'PENDING'),
+(101, 0, NULL,      '268 Ly Thuong Kiet, District 10',      10.7726, 106.6579, 'Nguyen Minh Anh', '0901000001',      0, 'PENDING'),
+(101, 1, 'AH101-1', '1 Vo Van Ngan, Thu Duc',               10.8505, 106.7719, 'Tran Van Binh',   '0909111222',      0, 'PENDING'),
 (102, 0, NULL,      '86 Cao Thang, District 3',             10.7710, 106.6830, 'Coffee House Q3', '0901000003',      0, 'PENDING'),
-(102, 1, 'AH102-1', '45 Nguyen Hue, District 1',            10.7740, 106.7038, 'Phạm Thị Lan',    '0909111000', 150000, 'PENDING'),
-(103, 0, NULL,      '12 Nguyen Thi Minh Khai, District 1',  10.7810, 106.6990, 'Nguyễn Minh Anh', '0901000001',      0, 'PENDING'),
-(103, 1, 'AH103-1', '200 Dien Bien Phu, Binh Thanh',        10.8010, 106.7150, 'Hoàng Văn Sơn',   '0909111001',      0, 'PENDING'),
+(102, 1, 'AH102-1', '45 Nguyen Hue, District 1',            10.7740, 106.7038, 'Pham Thi Lan',    '0909111000', 150000, 'PENDING'),
+(103, 0, NULL,      '12 Nguyen Thi Minh Khai, District 1',  10.7810, 106.6990, 'Nguyen Minh Anh', '0901000001',      0, 'PENDING'),
+(103, 1, 'AH103-1', '200 Dien Bien Phu, Binh Thanh',        10.8010, 106.7150, 'Hoang Van Son',   '0909111001',      0, 'PENDING'),
 (104, 0, NULL,      'BHX Warehouse, Tan Binh',              10.8010, 106.6520, 'Kho BHX',         '0901000016',      0, 'SUCCESS'),
-(104, 1, 'AH104-1', 'BHX Store 312, Go Vap',                10.8380, 106.6650, 'Cửa hàng 312',    '0909111002',      0, 'PENDING'),
-(105, 0, NULL,      '12 Nguyen Thi Minh Khai, District 1',  10.7810, 106.6990, 'Nguyễn Minh Anh', '0901000001',      0, 'SUCCESS'),
-(105, 1, 'AH105-1', '30 Phan Xich Long, Phu Nhuan',         10.7990, 106.6870, 'Đinh Thu Trang',  '0909111003', 200000, 'SUCCESS'),
-(105, 2, 'AH105-2', '9 Truong Sa, Binh Thanh',              10.7950, 106.6970, 'Lâm Quốc Việt',   '0909111007',      0, 'SUCCESS'),
+(104, 1, 'AH104-1', 'BHX Store 312, Go Vap',                10.8380, 106.6650, 'Cua hang 312',    '0909111002',      0, 'PENDING'),
+(105, 0, NULL,      '12 Nguyen Thi Minh Khai, District 1',  10.7810, 106.6990, 'Nguyen Minh Anh', '0901000001',      0, 'SUCCESS'),
+(105, 1, 'AH105-1', '30 Phan Xich Long, Phu Nhuan',         10.7990, 106.6870, 'Dinh Thu Trang',  '0909111003', 200000, 'SUCCESS'),
+(105, 2, 'AH105-2', '9 Truong Sa, Binh Thanh',              10.7950, 106.6970, 'Lam Quoc Viet',   '0909111007',      0, 'SUCCESS'),
 (106, 0, NULL,      '86 Cao Thang, District 3',             10.7710, 106.6830, 'Coffee House Q3', '0901000003',      0, 'SUCCESS'),
 (106, 1, 'AH106-1', '72 Le Thanh Ton, District 1',          10.7790, 106.7030, 'Coffee House Q1', '0909111004',      0, 'SUCCESS'),
 (106, 2, 'AH106-2', '15 Thao Dien, Thu Duc',                10.8030, 106.7340, 'Coffee House Q2', '0909111008',      0, 'SUCCESS'),
 (107, 0, NULL,      'Pharmacity 120 Hai Ba Trung, District 1', 10.7860, 106.6960, 'Pharmacity HBT', '0901000004',    0, 'SUCCESS'),
-(107, 1, 'AH107-1', '55 Tran Hung Dao, District 5',         10.7550, 106.6750, 'Vũ Thị Mai',      '0909111005',  50000, 'SUCCESS'),
-(108, 0, NULL,      '18 Hoang Dieu, District 4',            10.7600, 106.7020, 'Trần Thu Hà',     '0901000002',      0, 'PENDING'),
-(108, 1, 'AH108-1', '3 Ton Duc Thang, District 1',          10.7820, 106.7060, 'Mai Văn Tú',      '0909111006',      0, 'PENDING'),
+(107, 1, 'AH107-1', '55 Tran Hung Dao, District 5',         10.7550, 106.6750, 'Vu Thi Mai',      '0909111005',  50000, 'SUCCESS'),
+(108, 0, NULL,      '18 Hoang Dieu, District 4',            10.7600, 106.7020, 'Tran Thu Ha',     '0901000002',      0, 'PENDING'),
+(108, 1, 'AH108-1', '3 Ton Duc Thang, District 1',          10.7820, 106.7060, 'Mai Van Tu',      '0909111006',      0, 'PENDING'),
 (109, 0, NULL,      'BHX Warehouse, Tan Binh',              10.8010, 106.6520, 'Kho BHX',         '0901000016',      0, 'SUCCESS'),
-(109, 1, 'AH109-1', 'BHX Office, District 7',               10.7300, 106.7210, 'Văn phòng BHX',   '0909111009',      0, 'SUCCESS'),
-(109, 2, 'AH109-2', '88 Nguyen Van Linh, District 7',       10.7290, 106.7000, 'Châu Minh Khoa',  '0909111010', 300000, 'SUCCESS');
+(109, 1, 'AH109-1', 'BHX Office, District 7',               10.7300, 106.7210, 'Van phong BHX',   '0909111009',      0, 'SUCCESS'),
+(109, 2, 'AH109-2', '88 Nguyen Van Linh, District 7',       10.7290, 106.7000, 'Chau Minh Khoa',  '0909111010', 300000, 'SUCCESS');
 
 -- C5: requests are supported by the order's service, within MaxInput
 INSERT INTO ORDER_REQUEST (OrderID, RequestCode, Quantity) VALUES
