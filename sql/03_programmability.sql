@@ -640,8 +640,8 @@ BEGIN
 END $$
 
 -- -----------------------------------------------------------------------------
--- DELETE. Purpose: remove a booking created by mistake (wrong address, duplicate,
--- test) so it does not pollute search results, KPIs or the ledger.
+-- DELETE. Purpose: remove a booking created by mistake (wrong address, duplicate)
+-- so it does not pollute search results, KPIs or the ledger.
 -- Allowed only while it never left the booking stage: IDLE / ASSIGNING and no
 -- driver ever accepted it (WithdrawCount = 0). Requested by its own customer or
 -- a staff member with SUPERVISE_ORDER. Any other order is history (ratings,

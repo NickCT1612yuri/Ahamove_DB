@@ -3,7 +3,7 @@
 -- Loaded with FOREIGN_KEY_CHECKS on, in dependency order, BEFORE 03 (triggers),
 -- so every row below must already satisfy C1–C13 by itself.
 --
--- Demo cast (IDs are referenced by tests/ and the live demo)
+-- Demo cast (IDs used in the live demo)
 --   Customers  1 individual (wallet)      2 individual, low wallet
 --              3 Coffee House integration 4 Pharmacity integration
 --              5 child of 3 (Coffee staff) 16/17/18 BHX / Fahasa / Tiki integrations
@@ -130,7 +130,7 @@ INSERT INTO VEHICLE (PlateNumber, ChassisNo, VehicleType, LoadCapacity, OwnerID)
 ('51A-123.45',   'CHS010', 'VAN',    500.00, 5),
 ('51C-678.90',   'CHS011', 'TRUCK', 2000.00, 6);
 
--- Fixed dates: fleet-function tests pin their reference date (see tests/).
+-- Fixed dates, so a report with a given reference date always gives the same result.
 INSERT INTO VEHICLE_DOC (PlateNumber, DocType, DocNumber, IssueDate, ExpiryDate) VALUES
 ('59-X1 111.11', 'INSURANCE',       'INS-111',  '2025-01-01', '2035-01-01'),
 ('59-X1 111.11', 'REGISTRATION',    'REG-111',  '2025-01-01', '2028-01-01'),
