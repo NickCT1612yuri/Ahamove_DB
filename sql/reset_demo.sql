@@ -1,11 +1,7 @@
 -- =============================================================================
--- reset_demo.sql — Recreate empty database ahamove_a2 only
+-- reset_demo.sql — Recreate an empty database ahamove_a2
 --
--- SOURCE is a mysql *client* command and FAILS when piped with:
---   mysql … < sql/reset_demo.sql
---
--- Use reset_demo.sh from the A2/ repo root, OR run these four commands:
---
+-- Normally run through ./sql/reset_demo.sh (from A2/). By hand:
 --   mysql -u root -p < sql/reset_demo.sql
 --   mysql -u root -p ahamove_a2 < sql/01_schema.sql
 --   mysql -u root -p ahamove_a2 < sql/02_seed.sql

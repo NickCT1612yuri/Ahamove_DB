@@ -1,5 +1,5 @@
 -- =============================================================================
--- 01_schema.sql — Full DDL (PK / FK / CHECK / indexes) — Phase 1 schema freeze
+-- 01_schema.sql — Tables, keys, foreign keys, CHECK constraints and indexes
 -- Source: A1 report §7 mapping (23 relations) + semantic constraints C1–C13.
 -- Every rule that only needs the current row is a CHECK here (A2 §1 note);
 -- cross-row / cross-table rules live in 03_programmability.sql (procs + triggers).
@@ -45,7 +45,7 @@ CREATE TABLE CITY (
   CityName VARCHAR(100) NOT NULL,
   PRIMARY KEY (CityID),
   UNIQUE KEY uk_city_name (CityName)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE SPECIAL_REQUEST (
   RequestCode VARCHAR(30)  NOT NULL,
@@ -54,7 +54,7 @@ CREATE TABLE SPECIAL_REQUEST (
   PRIMARY KEY (RequestCode),
   CONSTRAINT chk_special_request_type
     CHECK (RequestType IN ('BOOLEAN', 'PER_UNIT'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE PROMOTION (
   PromoCode     VARCHAR(30)    NOT NULL,
@@ -75,7 +75,7 @@ CREATE TABLE PROMOTION (
     CHECK (ValidFrom < ValidTo),
   CONSTRAINT chk_promo_funded_by
     CHECK (FundedBy IN ('AHAMOVE', 'SELLER'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE OWNER (
   OwnerID   INT         NOT NULL,
@@ -83,7 +83,7 @@ CREATE TABLE OWNER (
   PRIMARY KEY (OwnerID),
   CONSTRAINT chk_owner_type
     CHECK (OwnerType IN ('DRIVER', 'PARTNER'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE ACCOUNT (
   AccountID     INT          NOT NULL,
@@ -103,7 +103,7 @@ CREATE TABLE ACCOUNT (
     CHECK (PhoneNumber REGEXP '^0[0-9]{9}$'),
   CONSTRAINT chk_account_email
     CHECK (Email REGEXP '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$')
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 -- =============================================================================
 -- Tier 2 — Account subclasses & partner roles
@@ -115,7 +115,7 @@ CREATE TABLE STAFF (
   PRIMARY KEY (AccountID),
   CONSTRAINT fk_staff_account
     FOREIGN KEY (AccountID) REFERENCES ACCOUNT (AccountID)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE STAFF_PERMISSION (
   StaffID    INT         NOT NULL,
@@ -132,7 +132,7 @@ CREATE TABLE STAFF_PERMISSION (
       'MANAGE_CATALOGUE',
       'MANAGE_PROMOTION'
     ))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE CUSTOMER (
   AccountID   INT    NOT NULL,
@@ -156,7 +156,7 @@ CREATE TABLE CUSTOMER (
     CHECK ((RoleName IS NULL AND ParentID IS NULL) OR PartnerID IS NOT NULL),
   CONSTRAINT chk_customer_not_own_parent
     CHECK (ParentID IS NULL OR ParentID <> AccountID)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE PARTNER (
   PartnerID     INT           NOT NULL,
@@ -173,7 +173,7 @@ CREATE TABLE PARTNER (
     FOREIGN KEY (IntegrationID) REFERENCES CUSTOMER (AccountID),
   CONSTRAINT fk_partner_owner
     FOREIGN KEY (OwnerID) REFERENCES OWNER (OwnerID)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 -- Close CUSTOMER → PARTNER cycle (PartnerID / role)
 ALTER TABLE CUSTOMER
@@ -187,7 +187,7 @@ CREATE TABLE PARTNER_ROLE (
   CONSTRAINT fk_partner_role_partner
     FOREIGN KEY (PartnerID) REFERENCES PARTNER (PartnerID)
     ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 ALTER TABLE CUSTOMER
   ADD CONSTRAINT fk_customer_partner_role
@@ -212,7 +212,7 @@ CREATE TABLE ROLE_PERMISSION (
       'UPDATE_OWN_ORDERS',
       'VIEW_ALL_ORDERS'
     ))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE DRIVER (
   AccountID   INT            NOT NULL,
@@ -246,7 +246,7 @@ CREATE TABLE DRIVER (
     CHECK (Balance >= -CreditLimit),
   CONSTRAINT chk_driver_avg_rating
     CHECK (AvgRating >= 0 AND AvgRating <= 5)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 -- =============================================================================
 -- Tier 3 — Fleet & service catalog
@@ -266,7 +266,7 @@ CREATE TABLE VEHICLE (
     CHECK (VehicleType IN ('BIKE', 'VAN', 'TRUCK')),
   CONSTRAINT chk_vehicle_capacity
     CHECK (LoadCapacity > 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE VEHICLE_DOC (
   PlateNumber VARCHAR(20)  NOT NULL,
@@ -284,7 +284,7 @@ CREATE TABLE VEHICLE_DOC (
     CHECK (DocType IN ('REGISTRATION', 'INSPECTION', 'INSURANCE', 'TRANSPORT_BADGE')),
   CONSTRAINT chk_vehicle_doc_dates
     CHECK (IssueDate < ExpiryDate)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE SERVICE (
   CityID              CHAR(3)        NOT NULL,
@@ -307,7 +307,7 @@ CREATE TABLE SERVICE (
     CHECK (RequiredVehicleType IN ('BIKE', 'VAN', 'TRUCK')),
   CONSTRAINT chk_service_commission
     CHECK (CommissionRate >= 0 AND CommissionRate <= 100)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE SERVICE_REQUEST (
   CityID      CHAR(3)      NOT NULL,
@@ -323,7 +323,7 @@ CREATE TABLE SERVICE_REQUEST (
     FOREIGN KEY (RequestCode) REFERENCES SPECIAL_REQUEST (RequestCode),
   CONSTRAINT chk_svc_req_price
     CHECK (Price >= 0 AND MaxInput >= 1)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE OPERATION (
   DriverID    INT         NOT NULL,
@@ -341,7 +341,7 @@ CREATE TABLE OPERATION (
     FOREIGN KEY (PlateNumber) REFERENCES VEHICLE (PlateNumber),
   CONSTRAINT chk_operation_status
     CHECK (OpStatus IN ('ACTIVE', 'INACTIVE'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 -- =============================================================================
 -- Tier 4 — Order graph & wallet ledger
@@ -453,7 +453,7 @@ CREATE TABLE `ORDER` (
     ((CASE WHEN Status IN ('ACCEPTED', 'IN_PROCESS') THEN DriverID END)),
   KEY idx_order_driver_status (DriverID, Status),
   KEY idx_order_city_status_created (CityID, Status, CreatedAt)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE PATH_POINT (
   OrderID        INT            NOT NULL,
@@ -484,7 +484,7 @@ CREATE TABLE PATH_POINT (
     CHECK (SeqNo > 0 OR PointStatus <> 'FAILED'),
   CONSTRAINT chk_path_mobile
     CHECK (ContactMobile REGEXP '^0[0-9]{9}$')
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE PROOF_PHOTO (
   OrderID  INT          NOT NULL,
@@ -500,7 +500,7 @@ CREATE TABLE PROOF_PHOTO (
     CHECK (FileSize > 0 AND FileSize <= 10485760),
   CONSTRAINT chk_proof_no
     CHECK (PhotoNo >= 1 AND SeqNo >= 1)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE ORDER_REQUEST (
   OrderID     INT         NOT NULL,
@@ -514,7 +514,7 @@ CREATE TABLE ORDER_REQUEST (
     FOREIGN KEY (RequestCode) REFERENCES SPECIAL_REQUEST (RequestCode),
   CONSTRAINT chk_order_req_qty
     CHECK (Quantity >= 1)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE ORDER_ITEM (
   OrderID  INT            NOT NULL,
@@ -532,7 +532,7 @@ CREATE TABLE ORDER_ITEM (
     ON DELETE CASCADE,
   CONSTRAINT chk_order_item_vals
     CHECK (Price >= 0 AND Quantity >= 1 AND SeqNo >= 1)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 CREATE TABLE TRANSACTION (
   TxnID     INT          NOT NULL AUTO_INCREMENT,
@@ -570,7 +570,7 @@ CREATE TABLE TRANSACTION (
   -- first key only binds COD rows and the second skips TOPUP and COD.
   UNIQUE KEY uk_txn_cod_point (OrderID, SeqNo),
   UNIQUE KEY uk_txn_order_type ((CASE WHEN TxnType <> 'COD' THEN OrderID END), TxnType)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+);
 
 SET FOREIGN_KEY_CHECKS = 1;
 

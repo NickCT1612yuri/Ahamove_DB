@@ -43,7 +43,7 @@ the actor of every procedure call, and the screens adapt to its role.
 
 | Section | Objects | Test |
 |---|---|---|
-| 1.1 Tables and constraints | 23 tables with PK/FK; every other candidate key as `UNIQUE`, including the conditional keys of `TRANSACTION` (one PAYMENT/REFUND/COMMISSION/EARNING per order, one COD per drop-off); single-row rules as `CHECK` (`01_schema.sql`); cross-table A1 rules (disjoint `ACCOUNT` subclasses, C5, C6, C7, C10, C11, C12) as triggers (`03_programmability.sql` §1.1). Functional-dependency analysis: 21 tables in BCNF, `ORDER` and `CUSTOMER` in 2NF on purpose, each non-key FD guarded (slides 7–13 and appendix A) | `test_1_1_a1_rules.sql` |
+| 1.1 Tables and constraints | 23 tables with PK/FK; every other candidate key as `UNIQUE`, including the conditional keys of `TRANSACTION` (one PAYMENT/REFUND/COMMISSION/EARNING per order, one COD per drop-off); single-row rules as `CHECK` (`01_schema.sql`); cross-table A1 rules (disjoint `ACCOUNT` subclasses, C5, C6, C7, C10, C11, C12) as triggers (`03_programmability.sql` §1.1). Functional-dependency analysis: 21 tables in BCNF, `ORDER` and `CUSTOMER` in 2NF on purpose, each non-key FD guarded (slides 6–12 and appendix A) | `test_1_1_a1_rules.sql` |
 | 1.2 Sample data | At least 5 meaningful rows per table, all constraints satisfied | `sql/02_seed.sql` |
 | 2.1 Insert/update/delete `ORDER` | `sp_Order_Create`, `sp_Order_UpdateDetails`, `sp_Order_UpdateLifecycle`, `sp_Order_Delete` | `test_2_1_order_crud.sql` |
 | 2.2.1 Constraint trigger | C8 driver eligibility: `trg_Order_*_DriverEligibility`, `trg_Operation_*` | `test_2_2_1_c8_trigger.sql` |
